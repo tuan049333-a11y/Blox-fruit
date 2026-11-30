@@ -1,0 +1,324 @@
+const express = require("express");
+const http = require("http");
+const path = require("path");
+const fs = require("fs");
+const bcrypt = require("bcryptjs");
+const Database = require("better-sqlite3");
+const session = require("express-session");
+const { rateLimit } = require("express-rate-limit");
+const { Server } = require("socket.io");
+
+const PORT = Number(process.env.PORT || 3000);
+const SESSION_SECRET = process.env.SESSION_SECRET;
+if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
+  console.error("Render Environment cần SESSION_SECRET dài ít nhất 32 ký tự.");
+  process.exit(1);
+}
+
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, "data", "game.db");
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const db = new Database(DB_PATH);
+db.pragma("journal_mode = WAL");
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+ password_hash TEXT NOT NULL,
+ faction TEXT,
+ level INTEGER NOT NULL DEFAULT 1,
+ xp INTEGER NOT NULL DEFAULT 0,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ sid TEXT PRIMARY KEY,
+ expires INTEGER NOT NULL,
+ data TEXT NOT NULL
+);
+`);
+
+class SQLiteSessionStore extends session.Store {
+  get(sid, cb) {
+    try {
+      const row = db.prepare("SELECT data, expires FROM sessions WHERE sid=?").get(sid);
+      if (!row || row.expires <= Date.now()) {
+        if (row) db.prepare("DELETE FROM sessions WHERE sid=?").run(sid);
+        return cb(null, null);
+      }
+      cb(null, JSON.parse(row.data));
+    } catch (e) { cb(e); }
+  }
+  set(sid, sess, cb = () => {}) {
+    try {
+      const expires = sess.cookie?.expires
+        ? new Date(sess.cookie.expires).getTime()
+        : Date.now() + 7 * 86400000;
+      db.prepare(`INSERT INTO sessions(sid,expires,data) VALUES(?,?,?)
+      ON CONFLICT(sid) DO UPDATE SET expires=excluded.expires,data=excluded.data`)
+        .run(sid, expires, JSON.stringify(sess));
+      cb(null);
+    } catch (e) { cb(e); }
+  }
+  destroy(sid, cb = () => {}) {
+    try { db.prepare("DELETE FROM sessions WHERE sid=?").run(sid); cb(null); }
+    catch (e) { cb(e); }
+  }
+  touch(sid, sess, cb = () => {}) { this.set(sid, sess, cb); }
+}
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+app.set("trust proxy", 1); // Render đứng sau reverse proxy HTTPS
+app.use(express.json({ limit: "20kb" }));
+
+const sessionMiddleware = session({
+  name: "blox.sid",
+  secret: SESSION_SECRET,
+  store: new SQLiteSessionStore(),
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 7 * 86400000
+  }
+});
+app.use(sessionMiddleware);
+io.engine.use(sessionMiddleware);
+app.use(express.static(__dirname));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 20,
+  standardHeaders: true, legacyHeaders: false
+});
+const publicUser = u => ({
+  id: u.id, username: u.username, faction: u.faction, level: u.level, xp: u.xp
+});
+function requireLogin(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ error: "Bạn cần đăng nhập." });
+  next();
+}
+
+app.get("/health", (_req, res) => res.json({ ok: true }));
+app.post("/api/register", authLimiter, async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  const password = String(req.body?.password || "");
+  if (!/^[a-zA-Z0-9_]{3,18}$/.test(username))
+    return res.status(400).json({ error: "Tên tài khoản phải dài 3–18 ký tự, chỉ gồm chữ, số và _." });
+  if (password.length < 8 || password.length > 72)
+    return res.status(400).json({ error: "Mật khẩu phải dài từ 8 đến 72 ký tự." });
+  try {
+    const hash = await bcrypt.hash(password, 12);
+    const result = db.prepare("INSERT INTO users(username,password_hash) VALUES(?,?)").run(username, hash);
+    req.session.userId = Number(result.lastInsertRowid);
+    req.session.save(err => {
+      if (err) return res.status(500).json({ error: "Không lưu được phiên đăng nhập." });
+      const user = db.prepare("SELECT * FROM users WHERE id=?").get(req.session.userId);
+      res.json({ user: publicUser(user) });
+    });
+  } catch (e) {
+    if (String(e.code || "").includes("SQLITE_CONSTRAINT"))
+      return res.status(409).json({ error: "Tên tài khoản đã được sử dụng." });
+    console.error(e);
+    res.status(500).json({ error: "Không thể tạo tài khoản." });
+  }
+});
+app.post("/api/login", authLimiter, async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  const password = String(req.body?.password || "");
+  const user = db.prepare("SELECT * FROM users WHERE username=? COLLATE NOCASE").get(username);
+  if (!user || !(await bcrypt.compare(password, user.password_hash)))
+    return res.status(401).json({ error: "Tên tài khoản hoặc mật khẩu không đúng." });
+  req.session.regenerate(err => {
+    if (err) return res.status(500).json({ error: "Không tạo được phiên đăng nhập." });
+    req.session.userId = user.id;
+    req.session.save(saveErr => {
+      if (saveErr) return res.status(500).json({ error: "Không lưu được phiên đăng nhập." });
+      res.json({ user: publicUser(user) });
+    });
+  });
+});
+app.post("/api/logout", requireLogin, (req, res) => {
+  req.session.destroy(err => {
+    if (err) return res.status(500).json({ error: "Đăng xuất không thành công." });
+    res.clearCookie("blox.sid", {
+      httpOnly: true, sameSite: "lax",
+      secure: process.env.NODE_ENV === "production"
+    });
+    res.json({ ok: true });
+  });
+});
+app.get("/api/me", requireLogin, (req, res) => {
+  const user = db.prepare("SELECT * FROM users WHERE id=?").get(req.session.userId);
+  if (!user) return res.status(401).json({ error: "Tài khoản không tồn tại." });
+  res.json({ user: publicUser(user) });
+});
+
+const MAX_SERVERS = 30, MAX_PLAYERS = 12;
+const rooms = new Map();
+const now = () => Date.now();
+function makeRoom(id) {
+  const enemies = [];
+  for (let i = 0; i < 7; i++) enemies.push({
+    id: `${id}-slime-${i}`, x: (i % 4) * 5 - 8,
+    z: Math.floor(i / 4) * 7 - 3, hp: 60, maxHp: 60,
+    alive: true, respawnAt: 0
+  });
+  return { players: new Map(), enemies };
+}
+for (let i = 1; i <= MAX_SERVERS; i++) rooms.set(i, makeRoom(i));
+function counts() {
+  return [...rooms].map(([id, room]) => ({
+    id, count: room.players.size, capacity: MAX_PLAYERS
+  }));
+}
+function broadcastCounts() { io.emit("serverCounts", counts()); }
+function emitWorld(id) {
+  const room = rooms.get(id);
+  io.to(`server-${id}`).emit("worldState", {
+    players: [...room.players.values()].map(p => ({
+      id:p.id, name:p.name, faction:p.faction, x:p.x, z:p.z, rot:p.rot
+    })),
+    enemies: room.enemies.map(e => ({
+      id:e.id, x:e.x, z:e.z, hp:e.hp, maxHp:e.maxHp, alive:e.alive
+    }))
+  });
+  broadcastCounts();
+}
+const needXp = level => 100 + level * 35;
+function saveProgress(p) {
+  db.prepare("UPDATE users SET level=?,xp=? WHERE id=?").run(p.level,p.xp,p.userId);
+}
+function addXp(p, amount) {
+  p.xp += amount;
+  while (p.xp >= needXp(p.level)) {
+    p.xp -= needXp(p.level);
+    p.level++;
+  }
+  saveProgress(p);
+  return { level:p.level, xp:p.xp, xpNeeded:needXp(p.level) };
+}
+
+io.use((socket, next) => {
+  const userId = socket.request.session?.userId;
+  if (!userId) return next(new Error("NOT_AUTHENTICATED"));
+  const user = db.prepare("SELECT * FROM users WHERE id=?").get(userId);
+  if (!user) return next(new Error("NOT_AUTHENTICATED"));
+  socket.data.user = user;
+  next();
+});
+
+function leaveRoom(socket) {
+  const id = socket.data.serverId;
+  if (!id) return;
+  const room = rooms.get(id);
+  if (room) room.players.delete(socket.id);
+  socket.leave(`server-${id}`);
+  socket.data.serverId = null;
+  emitWorld(id);
+}
+
+io.on("connection", socket => {
+  socket.emit("serverCounts", counts());
+
+  socket.on("joinGame", (payload = {}, ack = () => {}) => {
+    try {
+      const serverId = Number(payload.serverId);
+      const faction = payload.faction;
+      if (!Number.isInteger(serverId) || serverId < 1 || serverId > MAX_SERVERS)
+        return ack({ error: "Server không hợp lệ." });
+
+      const user = db.prepare("SELECT * FROM users WHERE id=?").get(socket.data.user.id);
+      if (!user) return ack({ error: "Tài khoản không tồn tại." });
+      if (!user.faction && !["pirate","marine"].includes(faction))
+        return ack({ error: "Hãy chọn Hải tặc hoặc Hải quân." });
+      if (user.faction && faction && faction !== user.faction)
+        return ack({ error: "Phe đã chọn không thể đổi." });
+
+      const room = rooms.get(serverId);
+      const existing = room.players.has(socket.id);
+      if (!existing && room.players.size >= MAX_PLAYERS)
+        return ack({ error: "Server đã đủ 12 người." });
+
+      if (socket.data.serverId && socket.data.serverId !== serverId) leaveRoom(socket);
+      const chosen = user.faction || faction;
+      if (!user.faction)
+        db.prepare("UPDATE users SET faction=? WHERE id=?").run(chosen,user.id);
+
+      const player = {
+        id:socket.id, userId:user.id, name:user.username, faction:chosen,
+        x:0, z:0, rot:0, level:user.level, xp:user.xp,
+        hp:100, lastMove:now(), lastAttack:0
+      };
+      room.players.set(socket.id, player);
+      socket.data.serverId = serverId;
+      socket.join(`server-${serverId}`);
+      ack({ ok:true, player:{ ...player, xpNeeded:needXp(player.level) }, serverId });
+      emitWorld(serverId);
+    } catch (e) {
+      console.error("joinGame:", e);
+      ack({ error: "Lỗi máy chủ khi vào chiến trường." });
+    }
+  });
+
+  socket.on("leaveGame", () => leaveRoom(socket));
+
+  socket.on("move", data => {
+    const id = socket.data.serverId;
+    if (!id || !data) return;
+    const p = rooms.get(id).players.get(socket.id);
+    if (!p) return;
+    const t = now(), dt = Math.min((t-p.lastMove)/1000, .25);
+    const x = Math.max(-24,Math.min(24,Number(data.x)||0));
+    const z = Math.max(-24,Math.min(24,Number(data.z)||0));
+    if (Math.hypot(x-p.x,z-p.z) > 9*dt + .8) return;
+    p.x=x; p.z=z; p.rot=Number(data.rot)||0; p.lastMove=t;
+    socket.to(`server-${id}`).emit("playerMoved",{id:p.id,x:p.x,z:p.z,rot:p.rot});
+  });
+
+  socket.on("attack", () => {
+    const id = socket.data.serverId;
+    if (!id) return;
+    const room = rooms.get(id), p = room.players.get(socket.id);
+    if (!p || now()-p.lastAttack < 650) return;
+    p.lastAttack=now();
+    const enemy=room.enemies.find(e=>e.alive && Math.hypot(e.x-p.x,e.z-p.z)<4.2);
+    if (!enemy) return socket.emit("notice","Không có quái trong tầm đánh!");
+    enemy.hp=Math.max(0,enemy.hp-25);
+    if (enemy.hp===0) {
+      enemy.alive=false; enemy.respawnAt=now()+5000;
+      const progress=addXp(p,45);
+      p.level=progress.level; p.xp=progress.xp;
+      socket.emit("progress",{...progress,message:"+45 EXP! Hạ quái thành công."});
+    }
+    io.to(`server-${id}`).emit("enemyHit",{id:enemy.id,hp:enemy.hp,alive:enemy.alive});
+  });
+
+  socket.on("chat", raw => {
+    const id=socket.data.serverId;
+    if (!id) return;
+    const p=rooms.get(id).players.get(socket.id);
+    const message=String(raw||"").trim().slice(0,160);
+    if (!p || !message) return;
+    io.to(`server-${id}`).emit("chat",{
+      name:p.name,faction:p.faction,text:message
+    });
+  });
+
+  socket.on("disconnect", () => leaveRoom(socket));
+});
+
+setInterval(() => {
+  for (const [id,room] of rooms) {
+    let changed=false;
+    for (const e of room.enemies) {
+      if (!e.alive && e.respawnAt <= now()) {
+        e.alive=true; e.hp=e.maxHp; changed=true;
+      }
+    }
+    if (changed) emitWorld(id);
+  }
+},1000).unref();
+
+server.listen(PORT, () => console.log(`Blox Fruit Browser running on port ${PORT}`));

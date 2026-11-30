@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Blox Fruit Browser</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071321;color:#eef7ff;font-family:system-ui,Arial;overflow:hidden}
+button,input{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:#12a8b5;color:#00151b;font-weight:800;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #34506a;border-radius:10px;background:#0b1b2b;color:white;width:100%;margin:6px 0}
+.panel{background:#0b1b2bee;border:1px solid #24435c;border-radius:16px;padding:18px;box-shadow:0 14px 45px #0008}
+#auth{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 20%,#174a66,#071321 65%);z-index:5}
+#auth .panel{width:min(420px,100%)}h1{margin:0 0 8px;color:#66e4e6}h2{font-size:18px;margin:12px 0 6px}.muted{color:#9cb4c8;font-size:13px}.row{display:flex;gap:8px}.row>*{flex:1}
+#lobby{display:none;position:absolute;inset:0;z-index:4;background:#071321ee;overflow:auto;padding:18px}
+#lobby .panel{max-width:900px;margin:15px auto}.servers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.server{background:#18344a;color:#e9f8ff;border:1px solid #31536a}.server.full{opacity:.45}.server.selected{outline:2px solid #54e3db}
+#game{position:absolute;inset:0;display:none}canvas{display:block}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+.hudbox{background:#071827d9;border:1px solid #31536a;border-radius:12px;padding:9px 12px;font-size:13px;pointer-events:auto}
+#chatbox{position:absolute;left:10px;bottom:12px;width:min(330px,70vw);background:#071827d9;border:1px solid #31536a;border-radius:12px;padding:8px}
+#messages{height:105px;overflow:auto;font-size:12px;line-height:1.45}#chatform{display:flex;gap:5px}#chatform input{margin:4px 0;padding:8px}
+#actions{position:absolute;right:14px;bottom:20px;display:flex;gap:10px;align-items:end}
+#attack{width:76px;height:76px;border-radius:50%;background:#ffb52e;color:#271400;border:3px solid #ffe2a3}
+#mobile{display:none;position:absolute;left:15px;bottom:24px;gap:6px;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px)}
+#mobile button{padding:0;background:#193c54;color:white;opacity:.85}
+#notice{position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#091c2b;padding:9px 14px;border-radius:10px;display:none;z-index:3}
+@media(max-width:700px){.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:48vw}#messages{height:72px}#hud{font-size:11px}.hudbox{padding:7px}}
+</style>
+</head>
+<body>
+<div id="auth"><div class="panel">
+<h1>🏴‍☠️ BLOX FRUIT BROWSER</h1><p class="muted">Game 3D Multiplayer • Hải tặc vs Hải quân • 30 server</p>
+<div id="authError" style="color:#ff9c9c;min-height:20px"></div>
+<input id="username" placeholder="Tên tài khoản (3–18 ký tự)" maxlength="18" autocomplete="username">
+<input id="password" placeholder="Mật khẩu (ít nhất 8 ký tự)" type="password" maxlength="72" autocomplete="current-password">
+<div class="row"><button id="login">Đăng nhập</button><button id="register">Đăng ký</button></div>
+<p class="muted">Tài khoản lưu trên máy chủ. Không dùng mật khẩu đang sử dụng ở website khác.</p>
+</div></div>
+
+<div id="lobby"><div class="panel">
+<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+<div><h1>Chọn chiến trường</h1><div id="welcome" class="muted"></div></div><button id="logout" style="background:#9e3546;color:white">Đăng xuất</button>
+</div>
+<h2>Chọn phe</h2><div class="row"><button id="pirate">🏴‍☠️ Hải tặc</button><button id="marine">⚓ Hải quân</button></div>
+<p id="factionInfo" class="muted">Bạn sẽ chọn phe khi vào game lần đầu. Phe đã chọn sẽ được lưu.</p>
+<h2>Chọn server (tối đa 12 người/server)</h2><div id="servers" class="servers"></div>
+<button id="play" style="width:100%;font-size:17px">VÀO GAME</button><p id="lobbyError" style="color:#ffaaaa;min-height:22px"></p>
+</div></div>
+
+<div id="game">
+<div id="hud">
+<div class="hudbox"><b id="playerName">Player</b> • <span id="factionLabel"></span><br>Level <b id="level">1</b> • EXP <span id="xp">0</span>/<span id="need">135</span><br><span id="serverLabel"></span></div>
+<div class="hudbox">👥 <span id="online">1</span>/12<br><button id="back" style="margin-top:5px;padding:6px 9px">Rời server</button></div>
+</div>
+<div id="notice"></div>
+<div id="chatbox"><div id="messages"></div><form id="chatform"><input id="chatinput" placeholder="Chat với server..." maxlength="160"><button>Gửi</button></form></div>
+<div id="mobile">
+<button data-dir="forward" style="grid-column:2">▲</button>
+<button data-dir="left" style="grid-column:1;grid-row:2">◀</button><button data-dir="back" style="grid-column:2;grid-row:2">▼</button><button data-dir="right" style="grid-column:3;grid-row:2">▶</button>
+</div>
+<div id="actions"><button id="attack">ĐÁNH<br>⚔️</button></div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let me=null,chosenFaction=null,selectedServer=1,socket=null;
+let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map();
+let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
+async function api(url,body){
+ const response=await fetch(url,{
+  method:body?"POST":"GET",
+  credentials:"same-origin",
+  headers:body?{"Content-Type":"application/json"}:{},
+  body:body?JSON.stringify(body):undefined
+ });
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok)throw new Error(data.error||"Máy chủ trả về lỗi "+response.status);
+ return data;
+}
+function authError(message){$("authError").textContent=message}
+async function auth(action){
+ authError("");
+ const buttons=[$("login"),$("register")];buttons.forEach(b=>b.disabled=true);
+ try{
+  const result=await api("/api/"+action,{username:$("username").value,password:$("password").value});
+  me=result.user;showLobby();
+ }catch(e){authError(e.message)}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+$("login").onclick=()=>auth("login");
+$("register").onclick=()=>auth("register");
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")auth("login")});
+async function boot(){
+ try{const result=await api("/api/me");me=result.user;showLobby()}
+ catch(_){$("auth").style.display="grid"}
+}
+function showLobby(){
+ $("auth").style.display="none";$("game").style.display="none";$("lobby").style.display="block";
+ $("welcome").textContent="Xin chào, "+me.username+" • Level "+me.level;
+ chosenFaction=me.faction;
+ $("factionInfo").textContent=me.faction?(me.faction==="pirate"?"Bạn thuộc phe Hải tặc.":"Bạn thuộc phe Hải quân."):"Hãy chọn phe. Lựa chọn được lưu và không thể đổi.";
+ $("pirate").style.opacity=(!chosenFaction||chosenFaction==="pirate")?"1":".35";
+ $("marine").style.opacity=(!chosenFaction||chosenFaction==="marine")?"1":".35";
+}
+$("pirate").onclick=()=>{if(!me.faction){chosenFaction="pirate";$("factionInfo").textContent="Đã chọn Hải tặc."}};
+$("marine").onclick=()=>{if(!me.faction){chosenFaction="marine";$("factionInfo").textContent="Đã chọn Hải quân."}};
+$("logout").onclick=async()=>{
+ try{
+  if(socket){socket.disconnect();socket=null}
+  await api("/api/logout",{});
+  me=null;chosenFaction=null;$("lobby").style.display="none";$("auth").style.display="grid";
+  $("password").value="";authError("");
+ }catch(e){$("lobbyError").textContent=e.message}
+};
+function renderServers(list){
+ $("servers").innerHTML="";
+ list.forEach(server=>{
+  const button=document.createElement("button");
+  button.className="server"+(server.count>=12?" full":"")+(server.id===selectedServer?" selected":"");
+  button.textContent=`Server ${server.id} · ${server.count}/12`;
+  button.disabled=server.count>=12;
+  button.onclick=()=>{selectedServer=server.id;renderServers(list)};
+  $("servers").appendChild(button);
+ });
+}
+function connectSocket(){
+ if(socket?.connected)return Promise.resolve();
+ if(!socket){
+  socket=io({timeout:10000,reconnection:true,reconnectionAttempts:3});
+  wireSocket();
+ }
+ return new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=(error)=>{
+   if(settled)return;settled=true;clearTimeout(timer);
+   socket.off("connect",onConnect);socket.off("connect_error",onError);
+   error?reject(error):resolve();
+  };
+  const onConnect=()=>finish();
+  const onError=()=>finish(new Error("Không kết nối được máy chủ. Hãy kiểm tra Render và thử lại."));
+  const timer=setTimeout(()=>finish(new Error("Hết thời gian kết nối máy chủ.")),12000);
+  socket.once("connect",onConnect);socket.once("connect_error",onError);
+  if(socket.connected)finish();
+ });
+}
+async function enterGame(){
+ $("lobbyError").textContent="";
+ if(!chosenFaction&&!me.faction){$("lobbyError").textContent="Bạn phải chọn Hải tặc hoặc Hải quân.";return}
+ const button=$("play");button.disabled=true;button.textContent="ĐANG KẾT NỐI...";
+ try{
+  await connectSocket();
+  const ack=await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(new Error("Máy chủ không phản hồi lệnh vào game.")),10000);
+   socket.emit("joinGame",{serverId:selectedServer,faction:chosenFaction},result=>{
+    clearTimeout(timer);
+    if(!result||result.error||!result.player)reject(new Error(result?.error||"Không thể vào chiến trường."));
+    else resolve(result);
+   });
+  });
+  me={...me,faction:ack.player.faction,level:ack.player.level,xp:ack.player.xp};
+  $("lobby").style.display="none";$("game").style.display="block";
+  $("playerName").textContent=me.username;
+  $("factionLabel").textContent=me.faction==="pirate"?"Hải tặc":"Hải quân";
+  $("serverLabel").textContent="Server "+selectedServer;
+  updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});
+  if(!renderer)init3D();
+  running=true;
+  if(!animationStarted){animationStarted=true;animate()}
+  $("messages").innerHTML="";
+ }catch(e){
+  $("lobbyError").textContent=e.message||"Có lỗi khi vào game.";
+  if(socket&&!socket.connected){socket.disconnect();socket=null}
+ }finally{button.disabled=false;button.textContent="VÀO GAME"}
+}
+$("play").onclick=enterGame;
+function wireSocket(){
+ socket.on("connect_error",error=>{
+  if($("lobby").style.display!=="none")
+   $("lobbyError").textContent=error.message==="NOT_AUTHENTICATED"?"Phiên đăng nhập hết hạn. Hãy đăng nhập lại.":"Mất kết nối máy chủ.";
+ });
+ socket.on("serverCounts",renderServers);
+ socket.on("worldState",state=>{
+  if(!$("game")||!scene)return;
+  updatePlayers(state.players);updateEnemies(state.enemies);
+  $("online").textContent=state.players.length;
+ });
+ socket.on("playerMoved",p=>{
+  const mesh=playerMeshes.get(p.id);
+  if(mesh){mesh.position.set(p.x,.9,p.z);mesh.rotation.y=p.rot}
+ });
+ socket.on("enemyHit",e=>{
+  const mesh=enemyMeshes.get(e.id);
+  if(mesh){
+   if(!e.alive){scene.remove(mesh);enemyMeshes.delete(e.id)}
+   else mesh.scale.setScalar(.75+e.hp/240);
+  }
+ });
+ socket.on("chat",m=>addMessage((m.faction==="pirate"?"🏴‍☠️ ":"⚓ ")+m.name+": "+m.text));
+ socket.on("progress",p=>{updateProgress(p);if(p.message)notice(p.message)});
+ socket.on("notice",notice);
+}
+function updateProgress(p){
+ $("level").textContent=p.level;$("xp").textContent=p.xp;$("need").textContent=p.xpNeeded;
+ if(me){me.level=p.level;me.xp=p.xp}
+}
+function addMessage(text){
+ const div=document.createElement("div");div.textContent=text;
+ $("messages").appendChild(div);$("messages").scrollTop=$("messages").scrollHeight;
+}
+function notice(text){
+ $("notice").textContent=text;$("notice").style.display="block";
+ setTimeout(()=>$("notice").style.display="none",1800);
+}
+$("chatform").onsubmit=e=>{
+ e.preventDefault();const value=$("chatinput").value.trim();
+ if(value&&socket?.connected)socket.emit("chat",value);
+ $("chatinput").value="";
+};
+$("attack").onclick=()=>{if(socket?.connected)socket.emit("attack")};
+$("back").onclick=()=>{
+ if(socket?.connected)socket.emit("leaveGame");
+ running=false;$("game").style.display="none";$("lobby").style.display="block";
+ playerMeshes.forEach(mesh=>scene.remove(mesh));playerMeshes.clear();
+ enemyMeshes.forEach(mesh=>scene.remove(mesh));enemyMeshes.clear();
+};
+window.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();
+});
+window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll("#mobile button").forEach(button=>{
+ const dir=button.dataset.dir;
+ const start=e=>{e.preventDefault();mobileDirs.add(dir)};
+ const end=e=>{e.preventDefault();mobileDirs.delete(dir)};
+ button.addEventListener("touchstart",start,{passive:false});
+ button.addEventListener("touchend",end,{passive:false});
+ button.addEventListener("touchcancel",end,{passive:false});
+ button.addEventListener("mousedown",start);button.addEventListener("mouseup",end);
+ button.addEventListener("mouseleave",end);
+});
+function init3D(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x87c9dd);
+ scene.fog=new THREE.Fog(0x87c9dd,35,90);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,150);
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(innerWidth,innerHeight);$("game").prepend(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x557080,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-10,20,8);scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.CylinderGeometry(28,30,2,64),new THREE.MeshStandardMaterial({color:0x4caa68}));
+ ground.position.y=-1;scene.add(ground);
+ const sand=new THREE.Mesh(new THREE.CylinderGeometry(30,31,1,64),new THREE.MeshStandardMaterial({color:0xd8bd7a}));
+ sand.position.y=-1.6;scene.add(sand);
+ const water=new THREE.Mesh(new THREE.CircleGeometry(80,64),new THREE.MeshStandardMaterial({color:0x168bb2,roughness:.7}));
+ water.rotation.x=-Math.PI/2;water.position.y=-2.2;scene.add(water);
+ for(let i=0;i<12;i++){
+  const x=Math.sin(i*5)*21,z=Math.cos(i*5)*21;
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2,7),new THREE.MeshStandardMaterial({color:0x79502d}));
+  trunk.position.set(x,1,z);scene.add(trunk);
+  const leaf=new THREE.Mesh(new THREE.SphereGeometry(1.5,8,7),new THREE.MeshStandardMaterial({color:0x1d874d}));
+  leaf.position.set(x,2.4,z);scene.add(leaf);
+ }
+ localMesh=makeCharacter(me.faction==="pirate"?0xa72d38:0x315fbd);
+ scene.add(localMesh);localMesh.position.set(0,.9,0);
+ camera.position.set(0,8,12);camera.lookAt(0,1,0);
+ window.addEventListener("resize",resize3D);
+}
+function makeCharacter(color){
+ const group=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.38,.45,1.05,10),mat);
+ body.position.y=.7;group.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),new THREE.MeshStandardMaterial({color:0xf0c49b}));
+ head.position.y=1.42;group.add(head);
+ const hat=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.09,12),new THREE.MeshStandardMaterial({color:0x20252b}));
+ hat.position.y=1.7;group.add(hat);return group;
+}
+function updatePlayers(players){
+ const alive=new Set(players.map(p=>p.id));
+ for(const [id,mesh] of playerMeshes)if(!alive.has(id)){scene.remove(mesh);playerMeshes.delete(id)}
+ players.forEach(p=>{
+  if(p.id===socket.id){localMesh.position.set(p.x,.9,p.z);return}
+  let mesh=playerMeshes.get(p.id);
+  if(!mesh){mesh=makeCharacter(p.faction==="pirate"?0xa72d38:0x315fbd);scene.add(mesh);playerMeshes.set(p.id,mesh)}
+  mesh.position.set(p.x,.9,p.z);
+ });
+}
+function updateEnemies(enemies){
+ const alive=new Set(enemies.filter(e=>e.alive).map(e=>e.id));
+ for(const [id,mesh] of enemyMeshes)if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
+ enemies.filter(e=>e.alive).forEach(e=>{
+  let mesh=enemyMeshes.get(e.id);
+  if(!mesh){mesh=new THREE.Mesh(new THREE.SphereGeometry(.8,16,12),new THREE.MeshStandardMaterial({color:0x9c38d0,roughness:.6}));mesh.position.y=.7;scene.add(mesh);enemyMeshes.set(e.id,mesh)}
+  mesh.position.x=e.x;mesh.position.z=e.z;
+ });
+}
+function resize3D(){
+ if(!renderer)return;camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+}
+function animate(){
+ requestAnimationFrame(animate);
+ if(!running||!renderer)return;
+ const forward=keys.w||keys.arrowup||mobileDirs.has("forward");
+ const backward=keys.s||keys.arrowdown||mobileDirs.has("back");
+ const left=keys.a||keys.arrowleft||mobileDirs.has("left");
+ const right=keys.d||keys.arrowright||mobileDirs.has("right");
+ let dx=(right?1:0)-(left?1:0),dz=(backward?1:0)-(forward?1:0);
+ const len=Math.hypot(dx,dz);
+ if(len){
+  dx/=len;dz/=len;
+  localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+dx*.12));
+  localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+dz*.12));
+  localMesh.rotation.y=Math.atan2(dx,dz);
+ }
+ camera.position.lerp(new THREE.Vector3(localMesh.position.x,localMesh.position.y+7,localMesh.position.z+10),.08);
+ camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
+ if(Date.now()-lastMove>100){
+  lastMove=Date.now();
+  if(socket?.connected)socket.emit("move",{x:localMesh.position.x,z:localMesh.position.z,rot:localMesh.rotation.y});
+ }
+ renderer.render(scene,camera);
+}
+boot();
+</script>
+</body>
+</html>
