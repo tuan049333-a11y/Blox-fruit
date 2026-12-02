@@ -351,9 +351,9 @@ setInterval(() => {
         tx=e.roamX;tz=e.roamZ;
       }
       const dx=tx-e.x,dz=tz-e.z,d=Math.hypot(dx,dz);
-      e.moving=d>(target?.1.45:.22);
+      e.moving=d>(target ? 1.45 : 0.22);
       if(e.moving) {
-        const step=Math.min(d,target?.19:.075);
+        const step=Math.min(d,target ? 0.19 : 0.075);
         e.x=Math.max(-24,Math.min(24,e.x+dx/d*step));
         e.z=Math.max(-24,Math.min(24,e.z+dz/d*step));
         e.rot=Math.atan2(dx,dz);
