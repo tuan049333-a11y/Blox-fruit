@@ -32,13 +32,13 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 #cameraTouch span{padding:8px 12px;border:1px solid #ffffff25;border-radius:18px;background:#06152318;opacity:.7}
 @media (orientation:portrait) and (pointer:coarse){#cameraTouch{width:50vw;bottom:155px}}
 @media (max-height:500px){#cameraTouch{top:55px;bottom:95px}}
-#chatbox{bottom:max(12px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));}
+#chatbox{top:max(82px,calc(env(safe-area-inset-top) + 72px));bottom:auto;left:max(10px,env(safe-area-inset-left));}
 #hud{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
 #notice{position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#091c2b;padding:9px 14px;border-radius:10px;display:none;z-index:3}
 @media(max-width:700px){.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:min(42vw,300px)}#messages{height:68px}#hud{font-size:11px}.hudbox{padding:7px}}
 @media (pointer:coarse) and (min-width:701px){#mobile{display:grid}#chatbox{width:300px}#messages{height:80px}}
 @media (orientation:portrait) and (pointer:coarse){#mobile{width:clamp(240px,48vw,310px);height:clamp(240px,48vw,310px);bottom:max(150px,calc(env(safe-area-inset-bottom) + 145px))}#actions{transform:scale(.9);transform-origin:bottom right}#chatbox{width:42vw;max-width:300px}#hud{gap:5px}.hudbox{font-size:11px;padding:6px 8px}}
-@media (max-height:500px){#mobile{width:clamp(210px,28vh,270px);height:clamp(210px,28vh,270px);bottom:max(105px,calc(env(safe-area-inset-bottom) + 100px))}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{bottom:max(8px,env(safe-area-inset-bottom))}#messages{height:45px}}
+@media (max-height:500px){#mobile{width:clamp(210px,28vh,270px);height:clamp(210px,28vh,270px);bottom:max(105px,calc(env(safe-area-inset-bottom) + 100px))}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{top:max(65px,calc(env(safe-area-inset-top) + 60px));bottom:auto}#messages{height:45px}}
 </style>
 </head>
 <body>
