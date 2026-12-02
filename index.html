@@ -99,6 +99,7 @@ let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map()
 let pendingWorldState=null;
 let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
 let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
+let cameraPointers=new Map(),lastPinchDistance=0;
 let jumpVelocity=0,jumpGround=.9,joystickX=0,joystickY=0,joystickPointer=null;
 let health=100,maxHealth=100,energy=100,maxEnergy=100,lastEnergyTick=0;
 async function api(url,body){
@@ -354,13 +355,30 @@ function init3D(){
  camera.position.set(localMesh.position.x,localMesh.position.y+cameraDistance*Math.sin(cameraPitch),localMesh.position.z+cameraDistance*Math.cos(cameraPitch));
  camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
  const canvas=renderer.domElement;canvas.style.touchAction="none";
+ canvas.addEventListener("wheel",e=>{
+  e.preventDefault();
+  cameraDistance=Math.max(5,Math.min(20,cameraDistance+Math.sign(e.deltaY)*.8));
+ },{passive:false});
  const cameraArea=$("cameraTouch");
  cameraArea.addEventListener("pointerdown",e=>{
   e.preventDefault();e.stopPropagation();
-  cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(cameraPointers.size===2){
+   const pts=[...cameraPointers.values()];
+   lastPinchDistance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+   cameraDrag=null;
+  }else cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
   try{cameraArea.setPointerCapture(e.pointerId)}catch(_){}
  });
  cameraArea.addEventListener("pointermove",e=>{
+  if(cameraPointers.has(e.pointerId))cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(cameraPointers.size>=2){
+   e.preventDefault();e.stopPropagation();
+   const pts=[...cameraPointers.values()];
+   const dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+   if(lastPinchDistance>0)cameraDistance=Math.max(5,Math.min(20,cameraDistance+(lastPinchDistance-dist)*.025));
+   lastPinchDistance=dist;cameraDrag=null;return;
+  }
   if(!cameraDrag||cameraDrag.id!==e.pointerId)return;
   e.preventDefault();e.stopPropagation();
   const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;
@@ -368,7 +386,11 @@ function init3D(){
   cameraYaw-=dx*.006;
   cameraPitch=Math.max(.12,Math.min(1.15,cameraPitch+dy*.005));
  });
- const stopAreaDrag=e=>{if(cameraDrag&&cameraDrag.id===e.pointerId)cameraDrag=null};
+ const stopAreaDrag=e=>{
+  cameraPointers.delete(e.pointerId);
+  if(cameraPointers.size<2)lastPinchDistance=0;
+  if(cameraDrag&&cameraDrag.id===e.pointerId)cameraDrag=null;
+ };
  cameraArea.addEventListener("pointerup",stopAreaDrag);
  cameraArea.addEventListener("pointercancel",stopAreaDrag);
  cameraArea.addEventListener("lostpointercapture",stopAreaDrag);
