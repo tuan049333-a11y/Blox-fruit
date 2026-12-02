@@ -34,10 +34,19 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 @media (max-height:500px){#cameraTouch{top:55px;bottom:95px}}
 #chatbox{top:max(82px,calc(env(safe-area-inset-top) + 72px));bottom:auto;left:max(10px,env(safe-area-inset-left));}
 #hud{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
+#statsPanel{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(370px,42vw);z-index:3;color:#fff;font-weight:800;text-shadow:0 2px 3px #000;pointer-events:none}
+.statsLevel{display:flex;align-items:end;justify-content:space-between;margin-bottom:3px;font-size:14px}
+.statsLevel strong{font-size:24px;line-height:1}
+.statsTrack{position:relative;height:24px;border:3px solid #101923;border-radius:5px;overflow:hidden;background:#111b26;margin-top:4px;box-shadow:0 2px 4px #0006}
+.statsFill{height:100%;width:100%;transition:width .12s linear}
+.statsTrack span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;letter-spacing:.1px}
+.xpTrack{height:15px;margin-bottom:5px;border-radius:3px}.xpTrack .statsFill{background:linear-gradient(#a9a9a9,#525252)}
+.healthTrack{background:#154313;border-color:#152416}.healthTrack .statsFill{background:linear-gradient(#7dfc45,#16a90d)}
+.energyTrack{background:#073c65;border-color:#10283c}.energyTrack .statsFill{background:linear-gradient(#38dcff,#0875db)}
 #notice{position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#091c2b;padding:9px 14px;border-radius:10px;display:none;z-index:3}
-@media(max-width:700px){.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:min(42vw,300px)}#messages{height:68px}#hud{font-size:11px}.hudbox{padding:7px}}
+@media(max-width:700px){#statsPanel{width:min(350px,74vw)}.statsTrack span{font-size:12px}.statsLevel{font-size:12px}.statsLevel strong{font-size:21px}.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:min(42vw,300px)}#messages{height:68px}#hud{font-size:11px}.hudbox{padding:7px}}
 @media (pointer:coarse) and (min-width:701px){#mobile{display:grid}#chatbox{width:300px}#messages{height:80px}}
-@media (orientation:portrait) and (pointer:coarse){#mobile{width:clamp(205px,38vw,250px);height:clamp(205px,38vw,250px);bottom:max(150px,calc(env(safe-area-inset-bottom) + 145px))}#actions{transform:scale(.9);transform-origin:bottom right}#chatbox{width:42vw;max-width:300px}#hud{gap:5px}.hudbox{font-size:11px;padding:6px 8px}}
+@media (orientation:portrait) and (pointer:coarse){#statsPanel{width:min(330px,70vw);bottom:max(14px,env(safe-area-inset-bottom))}.statsLevel strong{font-size:21px}.statsTrack{height:22px}.xpTrack{height:14px}#mobile{width:clamp(205px,38vw,250px);height:clamp(205px,38vw,250px);bottom:max(150px,calc(env(safe-area-inset-bottom) + 145px))}#actions{transform:scale(.9);transform-origin:bottom right}#chatbox{width:42vw;max-width:300px}#hud{gap:5px}.hudbox{font-size:11px;padding:6px 8px}}
 @media (max-height:500px){#mobile{width:clamp(210px,28vh,270px);height:clamp(210px,28vh,270px);bottom:max(105px,calc(env(safe-area-inset-bottom) + 100px))}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{top:max(65px,calc(env(safe-area-inset-top) + 60px));bottom:auto}#messages{height:45px}}
 </style>
 </head>
@@ -66,6 +75,12 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 <div class="hudbox"><b id="playerName">Player</b> • <span id="factionLabel"></span><br>Level <b id="level">1</b> • EXP <span id="xp">0</span>/<span id="need">135</span><br><span id="serverLabel"></span></div>
 <div class="hudbox">👥 <span id="online">1</span>/12<br><button id="back" style="margin-top:5px;padding:6px 9px">Rời server</button></div>
 </div>
+<div id="statsPanel" aria-label="Level, health and energy">
+ <div class="statsLevel"><strong>Lv. <span id="barLevel">1</span></strong><span><b id="barXp">0</b>/<b id="barNeed">135</b> EXP</span></div>
+ <div class="statsTrack xpTrack"><div id="xpFill" class="statsFill"></div></div>
+ <div class="statsTrack healthTrack"><div id="healthFill" class="statsFill"></div><span>❤ <b id="healthText">100/100</b></span></div>
+ <div class="statsTrack energyTrack"><div id="energyFill" class="statsFill"></div><span>⚡ <b id="energyText">100/100</b></span></div>
+</div>
 <div id="notice"></div>
 <div id="chatbox"><div id="messages"></div><form id="chatform"><input id="chatinput" placeholder="Chat với server..." maxlength="160"><button>Gửi</button></form></div>
 <div id="mobile" aria-label="Joystick di chuyển">
@@ -84,6 +99,7 @@ let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map()
 let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
 let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
 let jumpVelocity=0,jumpGround=.9,joystickX=0,joystickY=0,joystickPointer=null;
+let health=100,maxHealth=100,energy=100,maxEnergy=100,lastEnergyTick=0;
 async function api(url,body){
  const response=await fetch(url,{
   method:body?"POST":"GET",
@@ -217,9 +233,19 @@ function wireSocket(){
  socket.on("progress",p=>{updateProgress(p);if(p.message)notice(p.message)});
  socket.on("notice",notice);
 }
+function updateStatsBars(){
+ const xp=Number($("xp").textContent)||0,need=Number($("need").textContent)||1,level=Number($("level").textContent)||1;
+ $("barLevel").textContent=level;$("barXp").textContent=xp;$("barNeed").textContent=need;
+ $("xpFill").style.width=Math.max(0,Math.min(100,xp/need*100))+"%";
+ $("healthFill").style.width=Math.max(0,Math.min(100,health/maxHealth*100))+"%";
+ $("healthText").textContent=Math.ceil(health)+"/"+maxHealth;
+ $("energyFill").style.width=Math.max(0,Math.min(100,energy/maxEnergy*100))+"%";
+ $("energyText").textContent=Math.ceil(energy)+"/"+maxEnergy;
+}
 function updateProgress(p){
  $("level").textContent=p.level;$("xp").textContent=p.xp;$("need").textContent=p.xpNeeded;
  if(me){me.level=p.level;me.xp=p.xp}
+ updateStatsBars();
 }
 function addMessage(text){
  const div=document.createElement("div");div.textContent=text;
@@ -235,11 +261,15 @@ $("chatform").onsubmit=e=>{
  $("chatinput").value="";
 };
 $("attack").onclick=()=>{
+ if(energy<8){notice("Không đủ năng lượng!");return}
+ energy=Math.max(0,energy-8);updateStatsBars();
  if(socket?.connected)socket.emit("attack");
  if(localMesh?.userData)localMesh.userData.attackUntil=performance.now()+420;
 };
 function jump(){
  if(!running||!localMesh||localMesh.position.y>jumpGround+.02)return;
+ if(energy<10){notice("Không đủ năng lượng để nhảy!");return}
+ energy=Math.max(0,energy-10);updateStatsBars();
  jumpVelocity=.22;
  localMesh.userData.isMoving=true;
 }
@@ -400,6 +430,7 @@ function resize3D(){
 function animate(){
  requestAnimationFrame(animate);
  if(!running||!renderer)return;
+ const barNow=performance.now();if(barNow-lastEnergyTick>100){energy=Math.min(maxEnergy,energy+1);lastEnergyTick=barNow;updateStatsBars()}
  const forward=keys.w||keys.arrowup||mobileDirs.has("forward");
  const backward=keys.s||keys.arrowdown||mobileDirs.has("back");
  const left=keys.a||keys.arrowleft||mobileDirs.has("left");
