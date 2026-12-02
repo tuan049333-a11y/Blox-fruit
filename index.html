@@ -21,8 +21,9 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 #messages{height:105px;overflow:auto;font-size:12px;line-height:1.45}#chatform{display:flex;gap:5px}#chatform input{margin:4px 0;padding:8px}
 #actions{position:absolute;right:14px;bottom:20px;display:flex;gap:10px;align-items:end}
 #attack{width:76px;height:76px;border-radius:50%;background:#ffb52e;color:#271400;border:3px solid #ffe2a3}
-#mobile{display:none;position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));gap:8px;grid-template-columns:repeat(3,clamp(48px,6vw,66px));grid-template-rows:repeat(2,clamp(48px,6vw,66px));touch-action:none;z-index:2}
-#mobile button{padding:0;background:#193c54;color:white;opacity:.88;border:1px solid #6ba4bd;border-radius:14px;font-size:22px;touch-action:none;box-shadow:0 3px 12px #0005}
+#mobile{display:none;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:clamp(130px,20vw,170px);height:clamp(130px,20vw,170px);touch-action:none;z-index:2;align-items:center;justify-content:center}
+#joyBase{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,#254b6388 0%,#16364eaa 68%,#0a2036cc 100%);border:3px solid #9bd9f477;box-shadow:inset 0 0 16px #0006,0 5px 20px #0006;touch-action:none;position:relative}
+#joyKnob{position:absolute;width:43%;height:43%;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#bdeeff,#4ba9d9);border:3px solid #e4faff;box-shadow:0 4px 12px #0008;pointer-events:none}
 #mobile button:active,#actions button:active{filter:brightness(1.25);transform:scale(.96)}
 #actions{right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2}
 #attack{width:clamp(78px,10vw,100px);height:clamp(78px,10vw,100px);font-size:14px;touch-action:none;user-select:none}
@@ -67,9 +68,8 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 </div>
 <div id="notice"></div>
 <div id="chatbox"><div id="messages"></div><form id="chatform"><input id="chatinput" placeholder="Chat với server..." maxlength="160"><button>Gửi</button></form></div>
-<div id="mobile">
-<button data-dir="forward" style="grid-column:2">▲</button>
-<button data-dir="left" style="grid-column:1;grid-row:2">◀</button><button data-dir="back" style="grid-column:2;grid-row:2">▼</button><button data-dir="right" style="grid-column:3;grid-row:2">▶</button>
+<div id="mobile" aria-label="Joystick di chuyển">
+<div id="joyBase"><div id="joyKnob"></div></div>
 </div>
 <div id="cameraTouch" aria-label="Kéo để xoay camera"><span>CAMERA ↔</span></div>
 <div id="actions"><button id="jump">NHẢY<br>⬆</button><button id="attack">ĐÁNH<br>⚔️</button></div>
@@ -83,7 +83,7 @@ let me=null,chosenFaction=null,selectedServer=1,socket=null;
 let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map();
 let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
 let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
-let jumpVelocity=0,jumpGround=.9;
+let jumpVelocity=0,jumpGround=.9,joystickX=0,joystickY=0,joystickPointer=null;
 async function api(url,body){
  const response=await fetch(url,{
   method:body?"POST":"GET",
@@ -257,15 +257,34 @@ window.addEventListener("keydown",e=>{
  if(["arrowup","arrowdown","arrowleft","arrowright"].includes(e.key.toLowerCase()))e.preventDefault();
 });
 window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-document.querySelectorAll("#mobile button").forEach(button=>{
- const dir=button.dataset.dir;
- const start=e=>{e.preventDefault();mobileDirs.add(dir);try{button.setPointerCapture(e.pointerId)}catch(_){}};
- const end=e=>{e.preventDefault();mobileDirs.delete(dir)};
- button.addEventListener("pointerdown",start);
- button.addEventListener("pointerup",end);
- button.addEventListener("pointercancel",end);
- button.addEventListener("lostpointercapture",end);
+const joyBase=$("joyBase"),joyKnob=$("joyKnob");
+function updateJoystick(e){
+ const rect=joyBase.getBoundingClientRect();
+ const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+ let x=e.clientX-cx,y=e.clientY-cy;
+ const radius=rect.width*.34,dist=Math.hypot(x,y);
+ if(dist>radius){x=x/dist*radius;y=y/dist*radius}
+ joystickX=x/radius;joystickY=y/radius;
+ joyKnob.style.left=`calc(50% + ${x}px)`;
+ joyKnob.style.top=`calc(50% + ${y}px)`;
+}
+joyBase.addEventListener("pointerdown",e=>{
+ e.preventDefault();joystickPointer=e.pointerId;
+ try{joyBase.setPointerCapture(e.pointerId)}catch(_){}
+ updateJoystick(e);
 });
+joyBase.addEventListener("pointermove",e=>{
+ if(joystickPointer!==e.pointerId)return;
+ e.preventDefault();updateJoystick(e);
+});
+function resetJoystick(e){
+ if(joystickPointer!==e.pointerId)return;
+ joystickPointer=null;joystickX=0;joystickY=0;
+ joyKnob.style.left="50%";joyKnob.style.top="50%";
+}
+joyBase.addEventListener("pointerup",resetJoystick);
+joyBase.addEventListener("pointercancel",resetJoystick);
+joyBase.addEventListener("lostpointercapture",resetJoystick);
 $("attack").addEventListener("contextmenu",e=>e.preventDefault());
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87c9dd);
@@ -385,15 +404,16 @@ function animate(){
  const backward=keys.s||keys.arrowdown||mobileDirs.has("back");
  const left=keys.a||keys.arrowleft||mobileDirs.has("left");
  const right=keys.d||keys.arrowright||mobileDirs.has("right");
- let dx=(right?1:0)-(left?1:0),dz=(backward?1:0)-(forward?1:0);
- const len=Math.hypot(dx,dz);
- localMesh.userData.isMoving=!!len;
- if(len){
+ let dx=(right?1:0)-(left?1:0)+joystickX;
+ let dz=(backward?1:0)-(forward?1:0)+joystickY;
+ const len=Math.hypot(dx,dz),speed=Math.min(1,len);
+ localMesh.userData.isMoving=len>.08;
+ if(len>.08){
   dx/=len;dz/=len;
   const worldX=dx*Math.cos(cameraYaw)-dz*Math.sin(cameraYaw);
   const worldZ=dx*Math.sin(cameraYaw)+dz*Math.cos(cameraYaw);
-  localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+worldX*.12));
-  localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+worldZ*.12));
+  localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+worldX*.12*speed));
+  localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+worldZ*.12*speed));
   localMesh.rotation.y=Math.atan2(worldX,worldZ);
  }
  if(localMesh.position.y>jumpGround||jumpVelocity>0){
