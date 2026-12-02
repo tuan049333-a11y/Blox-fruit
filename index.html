@@ -410,8 +410,8 @@ function animate(){
  localMesh.userData.isMoving=len>.08;
  if(len>.08){
   dx/=len;dz/=len;
-  const worldX=dx*Math.cos(cameraYaw)+dz*Math.sin(cameraYaw);
-  const worldZ=-dx*Math.sin(cameraYaw)+dz*Math.cos(cameraYaw);
+  const worldX=-dx*Math.cos(cameraYaw)-dz*Math.sin(cameraYaw);
+  const worldZ=dx*Math.sin(cameraYaw)-dz*Math.cos(cameraYaw);
   localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+worldX*.12*speed));
   localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+worldZ*.12*speed));
   localMesh.rotation.y=Math.atan2(worldX,worldZ);
