@@ -160,11 +160,14 @@ const rooms = new Map();
 const now = () => Date.now();
 function makeRoom(id) {
   const enemies = [];
-  for (let i = 0; i < 7; i++) enemies.push({
-    id: `${id}-slime-${i}`, x: (i % 4) * 5 - 8,
-    z: Math.floor(i / 4) * 7 - 3, hp: 60, maxHp: 60,
-    alive: true, respawnAt: 0
-  });
+  for (let i = 0; i < 7; i++) {
+    const x=(i % 4) * 5 - 8, z=Math.floor(i / 4) * 7 - 3;
+    enemies.push({
+      id: `${id}-slime-${i}`, x, z, homeX:x, homeZ:z,
+      roamX:x, roamZ:z, nextRoamAt:0, rot:0, moving:false,
+      hp:60, maxHp:60, alive:true, respawnAt:0, lastAttack:0
+    });
+  }
   return { players: new Map(), enemies };
 }
 for (let i = 1; i <= MAX_SERVERS; i++) rooms.set(i, makeRoom(i));
@@ -181,7 +184,8 @@ function emitWorld(id) {
       id:p.id, name:p.name, faction:p.faction, x:p.x, z:p.z, rot:p.rot
     })),
     enemies: room.enemies.map(e => ({
-      id:e.id, x:e.x, z:e.z, hp:e.hp, maxHp:e.maxHp, alive:e.alive
+      id:e.id, x:e.x, z:e.z, rot:e.rot, moving:e.moving,
+      hp:e.hp, maxHp:e.maxHp, alive:e.alive
     }))
   });
   broadcastCounts();
@@ -309,16 +313,56 @@ io.on("connection", socket => {
   socket.on("disconnect", () => leaveRoom(socket));
 });
 
+// Enemy NPC AI: R6 enemies patrol their spawn area and chase nearby players.
 setInterval(() => {
+  const t=now();
   for (const [id,room] of rooms) {
-    let changed=false;
-    for (const e of room.enemies) {
-      if (!e.alive && e.respawnAt <= now()) {
-        e.alive=true; e.hp=e.maxHp; changed=true;
+    if (!room.players.size) {
+      let respawned=false;
+      for (const e of room.enemies) if(!e.alive && e.respawnAt<=t) {
+        e.alive=true;e.hp=e.maxHp;e.x=e.homeX;e.z=e.homeZ;
+        e.roamX=e.homeX;e.roamZ=e.homeZ;e.moving=false;respawned=true;
       }
+      if(respawned)emitWorld(id);
+      continue;
     }
-    if (changed) emitWorld(id);
+    for (const e of room.enemies) {
+      if (!e.alive) {
+        if(e.respawnAt<=t) {
+          e.alive=true;e.hp=e.maxHp;e.x=e.homeX;e.z=e.homeZ;
+          e.roamX=e.homeX;e.roamZ=e.homeZ;e.moving=false;
+          io.to(`server-${id}`).emit("enemyRespawn",{
+            id:e.id,x:e.x,z:e.z,rot:e.rot,hp:e.hp,maxHp:e.maxHp,alive:true,moving:false
+          });
+        }
+        continue;
+      }
+      let target=null,targetDist=12;
+      for(const p of room.players.values()) {
+        const d=Math.hypot(p.x-e.x,p.z-e.z);
+        if(d<targetDist){target=p;targetDist=d}
+      }
+      let tx=e.roamX,tz=e.roamZ;
+      if(target){tx=target.x;tz=target.z}
+      else if(t>=e.nextRoamAt || Math.hypot(e.roamX-e.x,e.roamZ-e.z)<.35) {
+        e.roamX=Math.max(-23,Math.min(23,e.homeX+(Math.random()*8-4)));
+        e.roamZ=Math.max(-23,Math.min(23,e.homeZ+(Math.random()*8-4)));
+        e.nextRoamAt=t+1200+Math.random()*2200;
+        tx=e.roamX;tz=e.roamZ;
+      }
+      const dx=tx-e.x,dz=tz-e.z,d=Math.hypot(dx,dz);
+      e.moving=d>(target?.1.45:.22);
+      if(e.moving) {
+        const step=Math.min(d,target?.19:.075);
+        e.x=Math.max(-24,Math.min(24,e.x+dx/d*step));
+        e.z=Math.max(-24,Math.min(24,e.z+dz/d*step));
+        e.rot=Math.atan2(dx,dz);
+      }
+      io.to(`server-${id}`).emit("enemyMoved",{
+        id:e.id,x:e.x,z:e.z,rot:e.rot,moving:e.moving
+      });
+    }
   }
-},1000).unref();
+},100).unref();
 
 server.listen(PORT, () => console.log(`Blox Fruit Browser running on port ${PORT}`));
