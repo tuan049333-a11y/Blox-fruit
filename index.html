@@ -96,6 +96,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 const $=id=>document.getElementById(id);
 let me=null,chosenFaction=null,selectedServer=1,socket=null;
 let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map();
+let pendingWorldState=null;
 let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
 let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
 let jumpVelocity=0,jumpGround=.9,joystickX=0,joystickY=0,joystickPointer=null;
@@ -198,6 +199,12 @@ async function enterGame(){
   $("serverLabel").textContent="Server "+selectedServer;
   updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});
   if(!renderer)init3D();
+  if(pendingWorldState){
+   updatePlayers(pendingWorldState.players||[]);
+   updateEnemies(pendingWorldState.enemies||[]);
+   $("online").textContent=(pendingWorldState.players||[]).length;
+   pendingWorldState=null;
+  }
   running=true;
   if(!animationStarted){animationStarted=true;animate()}
   $("messages").innerHTML="";
@@ -214,7 +221,8 @@ function wireSocket(){
  });
  socket.on("serverCounts",renderServers);
  socket.on("worldState",state=>{
-  if(!$("game")||!scene)return;
+  if(!state)return;
+  if(!$("game")||!scene){pendingWorldState=state;return}
   updatePlayers(state.players);updateEnemies(state.enemies);
   $("online").textContent=state.players.length;
  });
