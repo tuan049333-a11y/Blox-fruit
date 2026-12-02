@@ -21,9 +21,9 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 #messages{height:105px;overflow:auto;font-size:12px;line-height:1.45}#chatform{display:flex;gap:5px}#chatform input{margin:4px 0;padding:8px}
 #actions{position:absolute;right:14px;bottom:20px;display:flex;gap:10px;align-items:end}
 #attack{width:76px;height:76px;border-radius:50%;background:#ffb52e;color:#271400;border:3px solid #ffe2a3}
-#mobile{display:none;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:clamp(190px,28vw,250px);height:clamp(190px,28vw,250px);touch-action:none;z-index:2;align-items:center;justify-content:center}
+#mobile{display:none;position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:clamp(270px,32vw,340px);height:clamp(270px,32vw,340px);touch-action:none;z-index:2;align-items:center;justify-content:center}
 #joyBase{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,#254b6388 0%,#16364eaa 68%,#0a2036cc 100%);border:3px solid #9bd9f477;box-shadow:inset 0 0 16px #0006,0 5px 20px #0006;touch-action:none;position:relative}
-#joyKnob{position:absolute;width:43%;height:43%;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#bdeeff,#4ba9d9);border:3px solid #e4faff;box-shadow:0 4px 12px #0008;pointer-events:none}
+#joyKnob{position:absolute;width:46%;height:46%;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(145deg,#bdeeff,#4ba9d9);border:3px solid #e4faff;box-shadow:0 4px 12px #0008;pointer-events:none}
 #mobile button:active,#actions button:active{filter:brightness(1.25);transform:scale(.96)}
 #actions{right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2}
 #attack{width:clamp(78px,10vw,100px);height:clamp(78px,10vw,100px);font-size:14px;touch-action:none;user-select:none}
@@ -38,7 +38,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 @media(max-width:700px){.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:min(42vw,300px)}#messages{height:68px}#hud{font-size:11px}.hudbox{padding:7px}}
 @media (pointer:coarse) and (min-width:701px){#mobile{display:grid}#chatbox{width:300px}#messages{height:80px}}
 @media (orientation:portrait) and (pointer:coarse){#mobile{transform:scale(.9);transform-origin:bottom left}#actions{transform:scale(.9);transform-origin:bottom right}#chatbox{width:42vw;max-width:300px}#hud{gap:5px}.hudbox{font-size:11px;padding:6px 8px}}
-@media (max-height:500px){#mobile{bottom:max(8px,env(safe-area-inset-bottom));grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px)}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{bottom:max(8px,env(safe-area-inset-bottom))}#messages{height:45px}}
+@media (max-height:500px){#mobile{width:clamp(210px,28vh,270px);height:clamp(210px,28vh,270px);bottom:max(8px,env(safe-area-inset-bottom))}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{bottom:max(8px,env(safe-area-inset-bottom))}#messages{height:45px}}
 </style>
 </head>
 <body>
