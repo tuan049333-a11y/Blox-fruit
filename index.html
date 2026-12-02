@@ -26,7 +26,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 #mobile button:active,#actions button:active{filter:brightness(1.25);transform:scale(.96)}
 #actions{right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2}
 #attack{width:clamp(78px,10vw,100px);height:clamp(78px,10vw,100px);font-size:14px;touch-action:none;user-select:none}
-#jump{width:clamp(62px,8vw,82px);height:clamp(62px,8vw,82px);border-radius:50%;background:#45c8f5;color:#062238;border:3px solid #b5efff;font-size:14px;touch-action:none;user-select:none}
+#jump{width:clamp(76px,10vw,94px);height:clamp(76px,10vw,94px);flex:0 0 auto;border-radius:50%;background:#35d5ff;color:#062238;border:4px solid #d0f7ff;font-size:16px;font-weight:900;box-shadow:0 0 0 4px #0a526a88,0 5px 18px #0008;touch-action:none;user-select:none;position:relative;z-index:4}
 #cameraTouch{position:absolute;right:0;top:max(72px,env(safe-area-inset-top));bottom:145px;width:48vw;z-index:1;touch-action:none;display:flex;align-items:center;justify-content:center;color:#ffffff55;font-size:12px;font-weight:800;letter-spacing:2px;pointer-events:auto}
 #cameraTouch span{padding:8px 12px;border:1px solid #ffffff25;border-radius:18px;background:#06152318;opacity:.7}
 @media (orientation:portrait) and (pointer:coarse){#cameraTouch{width:50vw;bottom:155px}}
@@ -306,7 +306,7 @@ function init3D(){
   e.preventDefault();e.stopPropagation();
   const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;
   cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;
-  cameraYaw-=dx*.006;
+  cameraYaw+=dx*.006;
   cameraPitch=Math.max(.12,Math.min(1.15,cameraPitch+dy*.005));
  });
  const stopAreaDrag=e=>{if(cameraDrag&&cameraDrag.id===e.pointerId)cameraDrag=null};
@@ -322,7 +322,7 @@ function init3D(){
   if(!cameraDrag||cameraDrag.id!==e.pointerId)return;
   const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;
   cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;
-  cameraYaw-=dx*.006;
+  cameraYaw+=dx*.006;
   cameraPitch=Math.max(.12,Math.min(1.15,cameraPitch+dy*.005));
  });
  const stopCameraDrag=e=>{if(cameraDrag&&cameraDrag.id===e.pointerId)cameraDrag=null};
