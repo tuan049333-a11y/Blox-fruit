@@ -26,6 +26,11 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 #mobile button:active,#actions button:active{filter:brightness(1.25);transform:scale(.96)}
 #actions{right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2}
 #attack{width:clamp(78px,10vw,100px);height:clamp(78px,10vw,100px);font-size:14px;touch-action:none;user-select:none}
+#jump{width:clamp(62px,8vw,82px);height:clamp(62px,8vw,82px);border-radius:50%;background:#45c8f5;color:#062238;border:3px solid #b5efff;font-size:14px;touch-action:none;user-select:none}
+#cameraTouch{position:absolute;right:0;top:max(72px,env(safe-area-inset-top));bottom:145px;width:48vw;z-index:1;touch-action:none;display:flex;align-items:center;justify-content:center;color:#ffffff55;font-size:12px;font-weight:800;letter-spacing:2px;pointer-events:auto}
+#cameraTouch span{padding:8px 12px;border:1px solid #ffffff25;border-radius:18px;background:#06152318;opacity:.7}
+@media (orientation:portrait) and (pointer:coarse){#cameraTouch{width:50vw;bottom:155px}}
+@media (max-height:500px){#cameraTouch{top:55px;bottom:95px}}
 #chatbox{bottom:max(12px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));}
 #hud{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
 #notice{position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#091c2b;padding:9px 14px;border-radius:10px;display:none;z-index:3}
@@ -66,7 +71,8 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 <button data-dir="forward" style="grid-column:2">▲</button>
 <button data-dir="left" style="grid-column:1;grid-row:2">◀</button><button data-dir="back" style="grid-column:2;grid-row:2">▼</button><button data-dir="right" style="grid-column:3;grid-row:2">▶</button>
 </div>
-<div id="actions"><button id="attack">ĐÁNH<br>⚔️</button></div>
+<div id="cameraTouch" aria-label="Kéo để xoay camera"><span>CAMERA ↔</span></div>
+<div id="actions"><button id="jump">NHẢY<br>⬆</button><button id="attack">ĐÁNH<br>⚔️</button></div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -77,6 +83,7 @@ let me=null,chosenFaction=null,selectedServer=1,socket=null;
 let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map();
 let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
 let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
+let jumpVelocity=0,jumpGround=.9;
 async function api(url,body){
  const response=await fetch(url,{
   method:body?"POST":"GET",
@@ -231,6 +238,13 @@ $("attack").onclick=()=>{
  if(socket?.connected)socket.emit("attack");
  if(localMesh?.userData)localMesh.userData.attackUntil=performance.now()+420;
 };
+function jump(){
+ if(!running||!localMesh||localMesh.position.y>jumpGround+.02)return;
+ jumpVelocity=.22;
+ localMesh.userData.isMoving=true;
+}
+$("jump").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();jump()});
+$("jump").addEventListener("contextmenu",e=>e.preventDefault());
 $("back").onclick=()=>{
  if(socket?.connected)socket.emit("leaveGame");
  running=false;$("game").style.display="none";$("lobby").style.display="block";
@@ -239,7 +253,8 @@ $("back").onclick=()=>{
 };
 window.addEventListener("keydown",e=>{
  keys[e.key.toLowerCase()]=true;
- if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();
+ if(e.key===" "){e.preventDefault();jump()}
+ if(["arrowup","arrowdown","arrowleft","arrowright"].includes(e.key.toLowerCase()))e.preventDefault();
 });
 window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll("#mobile button").forEach(button=>{
@@ -280,6 +295,24 @@ function init3D(){
  camera.position.set(localMesh.position.x,localMesh.position.y+cameraDistance*Math.sin(cameraPitch),localMesh.position.z+cameraDistance*Math.cos(cameraPitch));
  camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
  const canvas=renderer.domElement;canvas.style.touchAction="none";
+ const cameraArea=$("cameraTouch");
+ cameraArea.addEventListener("pointerdown",e=>{
+  e.preventDefault();e.stopPropagation();
+  cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  try{cameraArea.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ cameraArea.addEventListener("pointermove",e=>{
+  if(!cameraDrag||cameraDrag.id!==e.pointerId)return;
+  e.preventDefault();e.stopPropagation();
+  const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;
+  cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;
+  cameraYaw-=dx*.006;
+  cameraPitch=Math.max(.12,Math.min(1.15,cameraPitch+dy*.005));
+ });
+ const stopAreaDrag=e=>{if(cameraDrag&&cameraDrag.id===e.pointerId)cameraDrag=null};
+ cameraArea.addEventListener("pointerup",stopAreaDrag);
+ cameraArea.addEventListener("pointercancel",stopAreaDrag);
+ cameraArea.addEventListener("lostpointercapture",stopAreaDrag);
  canvas.addEventListener("pointerdown",e=>{
   if(e.pointerType==="mouse"&&e.button!==0)return;
   cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
@@ -362,6 +395,11 @@ function animate(){
   localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+worldX*.12));
   localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+worldZ*.12));
   localMesh.rotation.y=Math.atan2(worldX,worldZ);
+ }
+ if(localMesh.position.y>jumpGround||jumpVelocity>0){
+  localMesh.position.y+=jumpVelocity;
+  jumpVelocity-=.012;
+  if(localMesh.position.y<=jumpGround){localMesh.position.y=jumpGround;jumpVelocity=0}
  }
  const updateR6=mesh=>{
   const u=mesh.userData;if(!u?.leftArm)return;
