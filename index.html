@@ -2,10 +2,10 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Blox Fruit Browser</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#071321;color:#eef7ff;font-family:system-ui,Arial;overflow:hidden}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{width:100%;height:100%;height:100dvh;margin:0}body{background:#071321;color:#eef7ff;font-family:system-ui,Arial;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 button,input{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:#12a8b5;color:#00151b;font-weight:800;cursor:pointer}
 button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #34506a;border-radius:10px;background:#0b1b2b;color:white;width:100%;margin:6px 0}
 .panel{background:#0b1b2bee;border:1px solid #24435c;border-radius:16px;padding:18px;box-shadow:0 14px 45px #0008}
@@ -21,10 +21,18 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 #messages{height:105px;overflow:auto;font-size:12px;line-height:1.45}#chatform{display:flex;gap:5px}#chatform input{margin:4px 0;padding:8px}
 #actions{position:absolute;right:14px;bottom:20px;display:flex;gap:10px;align-items:end}
 #attack{width:76px;height:76px;border-radius:50%;background:#ffb52e;color:#271400;border:3px solid #ffe2a3}
-#mobile{display:none;position:absolute;left:15px;bottom:24px;gap:6px;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px)}
-#mobile button{padding:0;background:#193c54;color:white;opacity:.85}
+#mobile{display:none;position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));gap:8px;grid-template-columns:repeat(3,clamp(48px,6vw,66px));grid-template-rows:repeat(2,clamp(48px,6vw,66px));touch-action:none;z-index:2}
+#mobile button{padding:0;background:#193c54;color:white;opacity:.88;border:1px solid #6ba4bd;border-radius:14px;font-size:22px;touch-action:none;box-shadow:0 3px 12px #0005}
+#mobile button:active,#actions button:active{filter:brightness(1.25);transform:scale(.96)}
+#actions{right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2}
+#attack{width:clamp(78px,10vw,100px);height:clamp(78px,10vw,100px);font-size:14px;touch-action:none;user-select:none}
+#chatbox{bottom:max(12px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left));}
+#hud{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
 #notice{position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#091c2b;padding:9px 14px;border-radius:10px;display:none;z-index:3}
-@media(max-width:700px){.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:48vw}#messages{height:72px}#hud{font-size:11px}.hudbox{padding:7px}}
+@media(max-width:700px){.servers{grid-template-columns:repeat(3,1fr)}#mobile{display:grid}#chatbox{width:min(42vw,300px)}#messages{height:68px}#hud{font-size:11px}.hudbox{padding:7px}}
+@media (pointer:coarse) and (min-width:701px){#mobile{display:grid}#chatbox{width:300px}#messages{height:80px}}
+@media (orientation:portrait) and (pointer:coarse){#mobile{transform:scale(.9);transform-origin:bottom left}#actions{transform:scale(.9);transform-origin:bottom right}#chatbox{width:42vw;max-width:300px}#hud{gap:5px}.hudbox{font-size:11px;padding:6px 8px}}
+@media (max-height:500px){#mobile{bottom:max(8px,env(safe-area-inset-bottom));grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px)}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{bottom:max(8px,env(safe-area-inset-bottom))}#messages{height:45px}}
 </style>
 </head>
 <body>
@@ -218,7 +226,10 @@ $("chatform").onsubmit=e=>{
  if(value&&socket?.connected)socket.emit("chat",value);
  $("chatinput").value="";
 };
-$("attack").onclick=()=>{if(socket?.connected)socket.emit("attack")};
+$("attack").onclick=()=>{
+ if(socket?.connected)socket.emit("attack");
+ if(localMesh?.userData)localMesh.userData.attackUntil=performance.now()+420;
+};
 $("back").onclick=()=>{
  if(socket?.connected)socket.emit("leaveGame");
  running=false;$("game").style.display="none";$("lobby").style.display="block";
@@ -232,14 +243,14 @@ window.addEventListener("keydown",e=>{
 window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll("#mobile button").forEach(button=>{
  const dir=button.dataset.dir;
- const start=e=>{e.preventDefault();mobileDirs.add(dir)};
+ const start=e=>{e.preventDefault();mobileDirs.add(dir);try{button.setPointerCapture(e.pointerId)}catch(_){}};
  const end=e=>{e.preventDefault();mobileDirs.delete(dir)};
- button.addEventListener("touchstart",start,{passive:false});
- button.addEventListener("touchend",end,{passive:false});
- button.addEventListener("touchcancel",end,{passive:false});
- button.addEventListener("mousedown",start);button.addEventListener("mouseup",end);
- button.addEventListener("mouseleave",end);
+ button.addEventListener("pointerdown",start);
+ button.addEventListener("pointerup",end);
+ button.addEventListener("pointercancel",end);
+ button.addEventListener("lostpointercapture",end);
 });
+$("attack").addEventListener("contextmenu",e=>e.preventDefault());
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87c9dd);
  scene.fog=new THREE.Fog(0x87c9dd,35,90);
@@ -268,13 +279,27 @@ function init3D(){
  window.addEventListener("resize",resize3D);
 }
 function makeCharacter(color){
- const group=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color});
- const body=new THREE.Mesh(new THREE.CylinderGeometry(.38,.45,1.05,10),mat);
- body.position.y=.7;group.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),new THREE.MeshStandardMaterial({color:0xf0c49b}));
- head.position.y=1.42;group.add(head);
- const hat=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.09,12),new THREE.MeshStandardMaterial({color:0x20252b}));
- hat.position.y=1.7;group.add(hat);return group;
+ const group=new THREE.Group();
+ const shirt=new THREE.MeshStandardMaterial({color,roughness:.85});
+ const pants=new THREE.MeshStandardMaterial({color:0x26384e,roughness:.9});
+ const skin=new THREE.MeshStandardMaterial({color:0xf1c9a5,roughness:.9});
+ const dark=new THREE.MeshStandardMaterial({color:0x252b32,roughness:.8});
+ const box=(w,h,d,mat)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ // Classic Roblox R6: six block parts.
+ const torso=box(.9,1.15,.48,shirt);torso.position.y=.68;group.add(torso);
+ const head=box(.82,.82,.82,skin);head.position.y=1.66;group.add(head);
+ const eyeL=box(.075,.09,.025,dark);eyeL.position.set(-.18,1.76,.425);group.add(eyeL);
+ const eyeR=box(.075,.09,.025,dark);eyeR.position.set(.18,1.76,.425);group.add(eyeR);
+ const mouth=box(.2,.045,.025,dark);mouth.position.set(0,1.53,.425);group.add(mouth);
+ const makeLimb=(x,mat,isArm)=>{
+  const pivot=new THREE.Group();pivot.position.set(x,isArm?1.18:.12,0);group.add(pivot);
+  const limb=box(isArm?.34:.38,isArm?1.05:.82,.42,mat);
+  limb.position.y=isArm?-.48:-.38;pivot.add(limb);return pivot;
+ };
+ const leftArm=makeLimb(-.64,skin,true),rightArm=makeLimb(.64,skin,true);
+ const leftLeg=makeLimb(-.23,pants,false),rightLeg=makeLimb(.23,pants,false);
+ group.userData={leftArm,rightArm,leftLeg,rightLeg,walkPhase:0,isMoving:false,attackUntil:0};
+ return group;
 }
 function updatePlayers(players){
  const alive=new Set(players.map(p=>p.id));
@@ -283,7 +308,9 @@ function updatePlayers(players){
   if(p.id===socket.id){localMesh.position.set(p.x,.9,p.z);return}
   let mesh=playerMeshes.get(p.id);
   if(!mesh){mesh=makeCharacter(p.faction==="pirate"?0xa72d38:0x315fbd);scene.add(mesh);playerMeshes.set(p.id,mesh)}
+  mesh.userData.isMoving=Math.hypot(mesh.position.x-p.x,mesh.position.z-p.z)>.015;
   mesh.position.set(p.x,.9,p.z);
+  if(Number.isFinite(p.rot))mesh.rotation.y=p.rot;
  });
 }
 function updateEnemies(enemies){
@@ -308,12 +335,24 @@ function animate(){
  const right=keys.d||keys.arrowright||mobileDirs.has("right");
  let dx=(right?1:0)-(left?1:0),dz=(backward?1:0)-(forward?1:0);
  const len=Math.hypot(dx,dz);
+ localMesh.userData.isMoving=!!len;
  if(len){
   dx/=len;dz/=len;
   localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+dx*.12));
   localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+dz*.12));
   localMesh.rotation.y=Math.atan2(dx,dz);
  }
+ const updateR6=mesh=>{
+  const u=mesh.userData;if(!u?.leftArm)return;
+  if(u.isMoving)u.walkPhase+=.18;
+  const swing=u.isMoving?Math.sin(u.walkPhase)*.65:0;
+  const attacking=performance.now()<u.attackUntil;
+  u.leftArm.rotation.x=swing;
+  u.rightArm.rotation.x=-swing+(attacking?-1.9:0);
+  u.leftLeg.rotation.x=-swing;
+  u.rightLeg.rotation.x=swing;
+ };
+ updateR6(localMesh);playerMeshes.forEach(updateR6);
  camera.position.lerp(new THREE.Vector3(localMesh.position.x,localMesh.position.y+7,localMesh.position.z+10),.08);
  camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
  if(Date.now()-lastMove>100){
