@@ -222,6 +222,8 @@ function wireSocket(){
   const mesh=playerMeshes.get(p.id);
   if(mesh){mesh.position.set(p.x,.9,p.z);mesh.rotation.y=p.rot}
  });
+ socket.on("enemyMoved",e=>updateEnemy(e));
+ socket.on("enemyRespawn",e=>updateEnemy(e));
  socket.on("enemyHit",e=>{
   const mesh=enemyMeshes.get(e.id);
   if(mesh){
@@ -414,14 +416,27 @@ function updatePlayers(players){
   if(Number.isFinite(p.rot))mesh.rotation.y=p.rot;
  });
 }
+function updateEnemy(e){
+ if(!e)return;
+ let mesh=enemyMeshes.get(e.id);
+ if(!e.alive){
+  if(mesh){scene.remove(mesh);enemyMeshes.delete(e.id)}
+  return;
+ }
+ if(!mesh){
+  // Classic blocky R6 NPC: head, torso, two arms and two legs.
+  mesh=makeCharacter(0x9c3038);
+  mesh.userData.isEnemy=true;
+  scene.add(mesh);enemyMeshes.set(e.id,mesh);
+ }
+ mesh.position.set(e.x,.9,e.z);
+ if(Number.isFinite(e.rot))mesh.rotation.y=e.rot;
+ mesh.userData.isMoving=!!e.moving;
+}
 function updateEnemies(enemies){
  const alive=new Set(enemies.filter(e=>e.alive).map(e=>e.id));
  for(const [id,mesh] of enemyMeshes)if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
- enemies.filter(e=>e.alive).forEach(e=>{
-  let mesh=enemyMeshes.get(e.id);
-  if(!mesh){mesh=new THREE.Mesh(new THREE.SphereGeometry(.8,16,12),new THREE.MeshStandardMaterial({color:0x9c38d0,roughness:.6}));mesh.position.y=.7;scene.add(mesh);enemyMeshes.set(e.id,mesh)}
-  mesh.position.x=e.x;mesh.position.z=e.z;
- });
+ enemies.forEach(updateEnemy);
 }
 function resize3D(){
  if(!renderer)return;camera.aspect=innerWidth/innerHeight;
@@ -462,7 +477,7 @@ function animate(){
   u.leftLeg.rotation.x=-swing;
   u.rightLeg.rotation.x=swing;
  };
- updateR6(localMesh);playerMeshes.forEach(updateR6);
+ updateR6(localMesh);playerMeshes.forEach(updateR6);enemyMeshes.forEach(updateR6);
  const targetX=localMesh.position.x,targetY=localMesh.position.y+.7,targetZ=localMesh.position.z;
  const cameraTarget=new THREE.Vector3(
   targetX+Math.sin(cameraYaw)*Math.cos(cameraPitch)*cameraDistance,
