@@ -76,6 +76,7 @@ const $=id=>document.getElementById(id);
 let me=null,chosenFaction=null,selectedServer=1,socket=null;
 let scene,camera,renderer,localMesh,playerMeshes=new Map(),enemyMeshes=new Map();
 let keys={},mobileDirs=new Set(),lastMove=0,running=false,animationStarted=false;
+let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
 async function api(url,body){
  const response=await fetch(url,{
   method:body?"POST":"GET",
@@ -275,7 +276,25 @@ function init3D(){
  }
  localMesh=makeCharacter(me.faction==="pirate"?0xa72d38:0x315fbd);
  scene.add(localMesh);localMesh.position.set(0,.9,0);
- camera.position.set(0,8,12);camera.lookAt(0,1,0);
+ cameraYaw=0;cameraPitch=.48;cameraDistance=11;
+ camera.position.set(localMesh.position.x,localMesh.position.y+cameraDistance*Math.sin(cameraPitch),localMesh.position.z+cameraDistance*Math.cos(cameraPitch));
+ camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
+ const canvas=renderer.domElement;canvas.style.touchAction="none";
+ canvas.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="mouse"&&e.button!==0)return;
+  cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ canvas.addEventListener("pointermove",e=>{
+  if(!cameraDrag||cameraDrag.id!==e.pointerId)return;
+  const dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;
+  cameraDrag.x=e.clientX;cameraDrag.y=e.clientY;
+  cameraYaw-=dx*.006;
+  cameraPitch=Math.max(.12,Math.min(1.15,cameraPitch+dy*.005));
+ });
+ const stopCameraDrag=e=>{if(cameraDrag&&cameraDrag.id===e.pointerId)cameraDrag=null};
+ canvas.addEventListener("pointerup",stopCameraDrag);
+ canvas.addEventListener("pointercancel",stopCameraDrag);
  window.addEventListener("resize",resize3D);
 }
 function makeCharacter(color){
@@ -338,9 +357,11 @@ function animate(){
  localMesh.userData.isMoving=!!len;
  if(len){
   dx/=len;dz/=len;
-  localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+dx*.12));
-  localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+dz*.12));
-  localMesh.rotation.y=Math.atan2(dx,dz);
+  const worldX=dx*Math.cos(cameraYaw)-dz*Math.sin(cameraYaw);
+  const worldZ=dx*Math.sin(cameraYaw)+dz*Math.cos(cameraYaw);
+  localMesh.position.x=Math.max(-24,Math.min(24,localMesh.position.x+worldX*.12));
+  localMesh.position.z=Math.max(-24,Math.min(24,localMesh.position.z+worldZ*.12));
+  localMesh.rotation.y=Math.atan2(worldX,worldZ);
  }
  const updateR6=mesh=>{
   const u=mesh.userData;if(!u?.leftArm)return;
@@ -353,8 +374,14 @@ function animate(){
   u.rightLeg.rotation.x=swing;
  };
  updateR6(localMesh);playerMeshes.forEach(updateR6);
- camera.position.lerp(new THREE.Vector3(localMesh.position.x,localMesh.position.y+7,localMesh.position.z+10),.08);
- camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
+ const targetX=localMesh.position.x,targetY=localMesh.position.y+.7,targetZ=localMesh.position.z;
+ const cameraTarget=new THREE.Vector3(
+  targetX+Math.sin(cameraYaw)*Math.cos(cameraPitch)*cameraDistance,
+  targetY+Math.sin(cameraPitch)*cameraDistance,
+  targetZ+Math.cos(cameraYaw)*Math.cos(cameraPitch)*cameraDistance
+ );
+ camera.position.lerp(cameraTarget,.18);
+ camera.lookAt(targetX,targetY,targetZ);
  if(Date.now()-lastMove>100){
   lastMove=Date.now();
   if(socket?.connected)socket.emit("move",{x:localMesh.position.x,z:localMesh.position.z,rot:localMesh.rotation.y});
