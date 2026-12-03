@@ -156,6 +156,7 @@ app.get("/api/me", requireLogin, (req, res) => {
 });
 
 const MAX_SERVERS = 30, MAX_PLAYERS = 12;
+const QUEST_NPC={x:-8,z:-5},QUEST_TARGET=5,QUEST_REWARD_XP=150;
 const rooms = new Map();
 const now = () => Date.now();
 function makeRoom(id) {
@@ -270,7 +271,7 @@ io.on("connection", socket => {
         id:socket.id, userId:socket.data.isGuest ? null : user.id,
         isGuest:!!socket.data.isGuest, name:user.username, faction:chosen,
         x:0, z:0, rot:0, level:user.level||1, xp:user.xp||0,
-        hp:100, lastMove:now(), lastAttack:0
+        hp:100, lastMove:now(), lastAttack:0, quest:{active:false,count:0,done:false}
       };
       room.players.set(socket.id, player);
       socket.data.serverId = serverId;
@@ -281,6 +282,17 @@ io.on("connection", socket => {
       console.error("joinGame:", e);
       ack({ error: "Lỗi máy chủ khi vào chiến trường." });
     }
+  });
+
+  socket.on("questStart",()=>{
+    const id=socket.data.serverId;if(!id)return;
+    const p=rooms.get(id).players.get(socket.id);if(!p)return;
+    if(p.quest?.done)return socket.emit("notice","Bạn đã hoàn thành nhiệm vụ này rồi!");
+    if(p.quest?.active)return socket.emit("notice","Bạn đang thực hiện nhiệm vụ.");
+    if(Math.hypot(p.x-QUEST_NPC.x,p.z-QUEST_NPC.z)>5)
+      return socket.emit("notice","Hãy đến gần NPC giao nhiệm vụ để nhận quest!");
+    p.quest={active:true,count:0,done:false};
+    socket.emit("questState",{...p.quest,target:QUEST_TARGET,message:"Nhiệm vụ nhận được: hạ 5 quái!"});
   });
 
   socket.on("requestWorld", () => {
@@ -313,6 +325,15 @@ io.on("connection", socket => {
     if (!enemy || Math.hypot(enemy.x-p.x,enemy.z-p.z)>7.5) return socket.emit("notice","Hãy tiến gần quái hơn để đánh!");
     if (!enemy) return socket.emit("notice","Không có quái trong tầm đánh!");
     enemy.hp=Math.max(0,enemy.hp-5);
+    if(enemy.hp===0&&p.quest?.active&&!p.quest.done){
+      p.quest.count=Math.min(QUEST_TARGET,(p.quest.count||0)+1);
+      if(p.quest.count>=QUEST_TARGET){
+        p.quest.active=false;p.quest.done=true;
+        const reward=addXp(p,QUEST_REWARD_XP);p.level=reward.level;p.xp=reward.xp;
+        socket.emit("progress",{...reward,message:"Quest hoàn thành! +150 EXP thưởng."});
+      }
+      socket.emit("questProgress",{...p.quest,target:QUEST_TARGET,message:p.quest.done?"🎉 Quest hoàn thành! Nhận +150 EXP.":"Tiến độ quest: "+p.quest.count+"/5 quái"});
+    }
     if (enemy.hp===0) {
       enemy.alive=false; enemy.respawnAt=now()+5000;
       const progress=addXp(p,45);
