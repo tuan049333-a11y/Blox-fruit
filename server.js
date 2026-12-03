@@ -161,13 +161,13 @@ const now = () => Date.now();
 function makeRoom(id) {
   const enemies = [];
   // Place NPCs directly ahead of the default third-person camera.
-  const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5],[-3,-9],[3,-9]];
+  const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5]];
   for (let i=0;i<spawn.length;i++) {
     const [x,z]=spawn[i];
     enemies.push({
       id: `${id}-slime-${i}`, x, z, homeX:x, homeZ:z,
       roamX:x, roamZ:z, nextRoamAt:0, rot:0, moving:false,
-      hp:60, maxHp:60, alive:true, respawnAt:0, lastAttack:0
+      hp:100, maxHp:100, alive:true, respawnAt:0, lastAttack:0
     });
   }
   return { players: new Map(), enemies };
@@ -311,7 +311,7 @@ io.on("connection", socket => {
     p.lastAttack=now();
     const enemy=room.enemies.find(e=>e.alive && Math.hypot(e.x-p.x,e.z-p.z)<4.2);
     if (!enemy) return socket.emit("notice","Không có quái trong tầm đánh!");
-    enemy.hp=Math.max(0,enemy.hp-25);
+    enemy.hp=Math.max(0,enemy.hp-5);
     if (enemy.hp===0) {
       enemy.alive=false; enemy.respawnAt=now()+5000;
       const progress=addXp(p,45);
