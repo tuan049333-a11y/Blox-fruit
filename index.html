@@ -498,11 +498,9 @@ function updateEnemies(enemies){
  const alive=new Set(list.filter(e=>e&&e.alive).map(e=>e.id));
  const hasServerEnemies=alive.size>0;
  for(const [id,mesh] of enemyMeshes){
-  // Keep client patrols when the server has no enemy snapshot.
-  if(id.startsWith("localnpc-")){
-   if(hasServerEnemies){scene.remove(mesh);enemyMeshes.delete(id)}
-   continue;
-  }
+  // Client patrol NPCs are permanent visible fallback enemies.
+  // Keep them even when server NPCs exist, so a broken server mesh cannot leave the island empty.
+  if(id.startsWith("localnpc-"))continue;
   if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
  }
  list.forEach(updateEnemy);
