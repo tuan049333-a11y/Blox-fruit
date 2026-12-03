@@ -309,7 +309,8 @@ io.on("connection", socket => {
     const room = rooms.get(id), p = room.players.get(socket.id);
     if (!p || now()-p.lastAttack < 650) return;
     p.lastAttack=now();
-    const enemy=room.enemies.find(e=>e.alive && Math.hypot(e.x-p.x,e.z-p.z)<4.2);
+    const enemy=room.enemies.filter(e=>e.alive).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+    if (!enemy || Math.hypot(enemy.x-p.x,enemy.z-p.z)>7.5) return socket.emit("notice","Hãy tiến gần quái hơn để đánh!");
     if (!enemy) return socket.emit("notice","Không có quái trong tầm đánh!");
     enemy.hp=Math.max(0,enemy.hp-5);
     if (enemy.hp===0) {
@@ -318,7 +319,7 @@ io.on("connection", socket => {
       p.level=progress.level; p.xp=progress.xp;
       socket.emit("progress",{...progress,message:"+45 EXP! Hạ quái thành công."});
     }
-    io.to(`server-${id}`).emit("enemyHit",{id:enemy.id,hp:enemy.hp,alive:enemy.alive});
+    io.to(`server-${id}`).emit("enemyHit",{id:enemy.id,hp:enemy.hp,maxHp:enemy.maxHp,alive:enemy.alive});
   });
 
   socket.on("chat", raw => {
