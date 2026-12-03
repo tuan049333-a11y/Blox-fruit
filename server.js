@@ -160,8 +160,10 @@ const rooms = new Map();
 const now = () => Date.now();
 function makeRoom(id) {
   const enemies = [];
-  for (let i = 0; i < 7; i++) {
-    const x=(i % 4) * 5 - 8, z=Math.floor(i / 4) * 7 - 3;
+  // Place NPCs directly ahead of the default third-person camera.
+  const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5],[-3,-9],[3,-9]];
+  for (let i=0;i<spawn.length;i++) {
+    const [x,z]=spawn[i];
     enemies.push({
       id: `${id}-slime-${i}`, x, z, homeX:x, homeZ:z,
       roamX:x, roamZ:z, nextRoamAt:0, rot:0, moving:false,
