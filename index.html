@@ -83,6 +83,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
  <div class="statsTrack energyTrack"><div id="energyFill" class="statsFill"></div><span>⚡ <b id="energyText">100/100</b></span></div>
 </div>
 <div id="notice"></div>
+<div id="questPanel" style="position:absolute;right:12px;top:100px;width:min(280px,45vw);z-index:4;display:none;background:#092033eF;border:2px solid #e8bd55;border-radius:14px;padding:12px;color:#fff;pointer-events:auto"><b id="questTitle">📜 Nhiệm vụ</b><div id="questText" style="font-size:13px;margin:6px 0">Đánh bại 5 quái</div><div id="questProgress" style="font-size:13px;color:#ffe08b">0/5</div><button id="questInteract" style="width:100%;margin-top:8px;background:#f4c34e;color:#332000">NHẬN NHIỆM VỤ</button></div>
 <div id="chatbox"><div id="messages"></div><form id="chatform"><input id="chatinput" placeholder="Chat với server..." maxlength="160"><button>Gửi</button></form></div>
 <div id="mobile" aria-label="Joystick di chuyển">
 <div id="joyBase"><div id="joyKnob"></div></div>
@@ -103,6 +104,7 @@ let cameraYaw=0,cameraPitch=.48,cameraDistance=11,cameraDrag=null;
 let cameraPointers=new Map(),lastPinchDistance=0;
 let jumpVelocity=0,jumpGround=.9,joystickX=0,joystickY=0,joystickPointer=null;
 let health=100,maxHealth=100,energy=100,maxEnergy=100,lastEnergyTick=0;
+let questActive=false,questCount=0,questDone=false,questNpc=null,questNpcNear=false;
 async function api(url,body){
  const response=await fetch(url,{
   method:body?"POST":"GET",
@@ -248,6 +250,13 @@ function wireSocket(){
  });
  socket.on("enemyMoved",e=>updateEnemy(e));
  socket.on("enemyRespawn",e=>updateEnemy(e));
+ socket.on("questState",q=>{
+  questActive=!!q.active;questCount=Number(q.count)||0;questDone=!!q.done;renderQuest();
+ });
+ socket.on("questProgress",q=>{
+  questActive=!!q.active;questCount=Number(q.count)||0;questDone=!!q.done;renderQuest();
+  if(q.message)notice(q.message);
+ });
  socket.on("enemyHit",e=>{
   const mesh=enemyMeshes.get(e.id);
   if(mesh){
@@ -259,6 +268,19 @@ function wireSocket(){
  socket.on("progress",p=>{updateProgress(p);if(p.message)notice(p.message)});
  socket.on("notice",notice);
 }
+function renderQuest(){
+ const panel=$("questPanel");if(!panel)return;
+ panel.style.display="block";
+ $("questTitle").textContent=questDone?"✅ Nhiệm vụ hoàn thành":"📜 Nhiệm vụ đảo khởi đầu";
+ $("questText").textContent=questDone?"Bạn đã đánh bại đủ 5 quái!":"Đánh bại 5 quái ở đảo khởi đầu";
+ $("questProgress").textContent=questDone?"5/5":(questActive?questCount+"/5":"Chưa nhận nhiệm vụ");
+ $("questInteract").textContent=questDone?"ĐÃ HOÀN THÀNH":questActive?"ĐANG THỰC HIỆN":"NHẬN NHIỆM VỤ";
+ $("questInteract").disabled=questActive||questDone;
+}
+$("questInteract").onclick=()=>{
+ if(!questNpcNear){notice("Hãy đến gần NPC giao nhiệm vụ!");return}
+ if(socket?.connected)socket.emit("questStart");
+};
 function updateStatsBars(){
  const xp=Number($("xp").textContent)||0,need=Number($("need").textContent)||1,level=Number($("level").textContent)||1;
  $("barLevel").textContent=level;$("barXp").textContent=xp;$("barNeed").textContent=need;
@@ -342,6 +364,14 @@ joyBase.addEventListener("pointerup",resetJoystick);
 joyBase.addEventListener("pointercancel",resetJoystick);
 joyBase.addEventListener("lostpointercapture",resetJoystick);
 $("attack").addEventListener("contextmenu",e=>e.preventDefault());
+function makeQuestNpc(){
+ if(!scene||questNpc)return;
+ questNpc=makeCharacter(0x2a9b59);questNpc.scale.setScalar(1.25);questNpc.position.set(-8,.9,-5);scene.add(questNpc);
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="#142b20";ctx.strokeStyle="#ffe18b";ctx.lineWidth=8;ctx.beginPath();ctx.roundRect(8,8,496,112,24);ctx.fill();ctx.stroke();
+ ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#ffe18b";ctx.fillText("NPC • QUEST",256,64);
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthTest:false}));sprite.scale.set(3.7,.92,1);sprite.position.set(0,3.5,0);questNpc.add(sprite);
+}
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87c9dd);
  scene.fog=new THREE.Fog(0x87c9dd,35,90);
@@ -366,6 +396,7 @@ function init3D(){
  }
  localMesh=makeCharacter(me.faction==="pirate"?0xa72d38:0x315fbd);
  scene.add(localMesh);localMesh.position.set(0,.9,0);
+ makeQuestNpc();
  cameraYaw=0;cameraPitch=.48;cameraDistance=11;
  camera.position.set(localMesh.position.x,localMesh.position.y+cameraDistance*Math.sin(cameraPitch),localMesh.position.z+cameraDistance*Math.cos(cameraPitch));
  camera.lookAt(localMesh.position.x,localMesh.position.y+.7,localMesh.position.z);
@@ -596,6 +627,14 @@ function animate(){
   }
   updateR6(mesh);
  });
+ if(questNpc){
+  const d=Math.hypot(localMesh.position.x-questNpc.position.x,localMesh.position.z-questNpc.position.z);
+  questNpcNear=d<5;
+  $("questInteract").style.display=questNpcNear?"block":"none";
+  if(questNpcNear&&!questActive&&!questDone)$("questInteract").textContent="NHẬN NHIỆM VỤ (E)";
+  if(questNpcNear&&keys.e&&!keys._questE){keys._questE=true;$("questInteract").click()}
+  if(!keys.e)keys._questE=false;
+ }
  const targetX=localMesh.position.x,targetY=localMesh.position.y+.7,targetZ=localMesh.position.z;
  const cameraTarget=new THREE.Vector3(
   targetX+Math.sin(cameraYaw)*Math.cos(cameraPitch)*cameraDistance,
