@@ -270,7 +270,8 @@ function wireSocket(){
 }
 function renderQuest(){
  const panel=$("questPanel");if(!panel)return;
- panel.style.display="block";
+ panel.style.display=(questNpcNear||questActive||questDone)?"block":"none";
+ $("questInteract").style.display=questNpcNear?"block":"none";
  $("questTitle").textContent=questDone?"✅ Nhiệm vụ hoàn thành":"📜 Nhiệm vụ đảo khởi đầu";
  $("questText").textContent=questDone?"Bạn đã đánh bại đủ 5 quái!":"Đánh bại 5 quái ở đảo khởi đầu";
  $("questProgress").textContent=questDone?"5/5":(questActive?questCount+"/5":"Chưa nhận nhiệm vụ");
@@ -631,6 +632,7 @@ function animate(){
   const d=Math.hypot(localMesh.position.x-questNpc.position.x,localMesh.position.z-questNpc.position.z);
   questNpcNear=d<5;
   $("questInteract").style.display=questNpcNear?"block":"none";
+  $("questPanel").style.display=(questNpcNear||questActive||questDone)?"block":"none";
   if(questNpcNear&&!questActive&&!questDone)$("questInteract").textContent="NHẬN NHIỆM VỤ (E)";
   if(questNpcNear&&keys.e&&!keys._questE){keys._questE=true;$("questInteract").click()}
   if(!keys.e)keys._questE=false;
