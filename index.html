@@ -57,7 +57,8 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 <input id="username" placeholder="Tên tài khoản (3–18 ký tự)" maxlength="18" autocomplete="username">
 <input id="password" placeholder="Mật khẩu (ít nhất 8 ký tự)" type="password" maxlength="72" autocomplete="current-password">
 <div class="row"><button id="login">Đăng nhập</button><button id="register">Đăng ký</button></div>
-<p class="muted">Tài khoản lưu trên máy chủ. Không dùng mật khẩu đang sử dụng ở website khác.</p>
+<button id="guestPlay" style="width:100%;margin-top:8px;background:#39c4e0;color:#062238">🎮 Chơi khách — không cần đăng nhập</button>
+<p class="muted">Chơi khách: vào game ngay, tiến trình tạm thời không lưu sau khi thoát. Tài khoản lưu tiến trình trên máy chủ.</p>
 </div></div>
 
 <div id="lobby"><div class="panel">
@@ -123,6 +124,12 @@ async function auth(action){
  }catch(e){authError(e.message)}
  finally{buttons.forEach(b=>b.disabled=false)}
 }
+$("guestPlay").onclick=()=>{
+ authError("");
+ const guestName="Guest"+Math.floor(1000+Math.random()*9000);
+ me={id:"guest-"+guestName,username:guestName,faction:null,level:1,xp:0,isGuest:true};
+ showLobby();
+};
 $("login").onclick=()=>auth("login");
 $("register").onclick=()=>auth("register");
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")auth("login")});
@@ -132,9 +139,10 @@ async function boot(){
 }
 function showLobby(){
  $("auth").style.display="none";$("game").style.display="none";$("lobby").style.display="block";
- $("welcome").textContent="Xin chào, "+me.username+" • Level "+me.level;
+ $("welcome").textContent="Xin chào, "+me.username+(me.isGuest?" • Chơi khách • Tiến trình tạm thời":" • Level "+me.level);
  chosenFaction=me.faction;
- $("factionInfo").textContent=me.faction?(me.faction==="pirate"?"Bạn thuộc phe Hải tặc.":"Bạn thuộc phe Hải quân."):"Hãy chọn phe. Lựa chọn được lưu và không thể đổi.";
+ $("factionInfo").textContent=me.isGuest?"Chế độ khách: chọn phe để chơi. Level/EXP không lưu sau khi thoát.":(me.faction?(me.faction==="pirate"?"Bạn thuộc phe Hải tặc.":"Bạn thuộc phe Hải quân."):"Hãy chọn phe. Lựa chọn được lưu và không thể đổi.");
+ $("logout").textContent=me.isGuest?"Thoát khách":"Đăng xuất";
  $("pirate").style.opacity=(!chosenFaction||chosenFaction==="pirate")?"1":".35";
  $("marine").style.opacity=(!chosenFaction||chosenFaction==="marine")?"1":".35";
 }
@@ -143,7 +151,7 @@ $("marine").onclick=()=>{if(!me.faction){chosenFaction="marine";$("factionInfo")
 $("logout").onclick=async()=>{
  try{
   if(socket){socket.disconnect();socket=null}
-  await api("/api/logout",{});
+  if(!me?.isGuest)await api("/api/logout",{});
   me=null;chosenFaction=null;$("lobby").style.display="none";$("auth").style.display="grid";
   $("password").value="";authError("");
  }catch(e){$("lobbyError").textContent=e.message}
@@ -162,7 +170,7 @@ function renderServers(list){
 function connectSocket(){
  if(socket?.connected)return Promise.resolve();
  if(!socket){
-  socket=io({timeout:10000,reconnection:true,reconnectionAttempts:3});
+  socket=io({timeout:10000,reconnection:true,reconnectionAttempts:3,auth:{guest:!!me?.isGuest,guestName:me?.username||"Guest"}});
   wireSocket();
  }
  return new Promise((resolve,reject)=>{
