@@ -213,6 +213,7 @@ async function enterGame(){
   if(pendingWorldState){
    updatePlayers(pendingWorldState.players||[]);
    updateEnemies(pendingWorldState.enemies||[]);
+   if(!pendingWorldState.enemies?.length)ensureEnemyVisuals();
    $("online").textContent=(pendingWorldState.players||[]).length;
    pendingWorldState=null;
   }
@@ -235,6 +236,7 @@ function wireSocket(){
   if(!state)return;
   if(!$("game")||!scene){pendingWorldState=state;return}
   updatePlayers(state.players);updateEnemies(state.enemies);
+  if(!Array.isArray(state.enemies)||state.enemies.length===0)ensureEnemyVisuals();
   $("online").textContent=state.players.length;
  });
  socket.on("playerMoved",p=>{
@@ -456,6 +458,18 @@ function updatePlayers(players){
   if(Number.isFinite(p.rot))mesh.rotation.y=p.rot;
  });
 }
+function ensureEnemyVisuals(){
+ if(!scene)return;
+ for(let i=0;i<7;i++){
+  const id="localnpc-"+selectedServer+"-"+i;
+  let mesh=enemyMeshes.get(id);
+  if(!mesh){
+   mesh=makeCharacter(0x9c3038);
+   mesh.userData.isEnemy=true;mesh.userData.localPatrol=true;mesh.userData.phase=i*1.7;
+   scene.add(mesh);enemyMeshes.set(id,mesh);
+  }
+ }
+}
 function updateEnemy(e){
  if(!e)return;
  let mesh=enemyMeshes.get(e.id);
@@ -517,7 +531,16 @@ function animate(){
   u.leftLeg.rotation.x=-swing;
   u.rightLeg.rotation.x=swing;
  };
- updateR6(localMesh);playerMeshes.forEach(updateR6);enemyMeshes.forEach(updateR6);
+ updateR6(localMesh);playerMeshes.forEach(updateR6);enemyMeshes.forEach(mesh=>{
+  if(mesh.userData.localPatrol){
+   const i=mesh.userData.phase,t=performance.now()*.00045+i;
+   const x=(i/1.7%4)*5-8,z=Math.floor(i/1.7/4)*7-3;
+   mesh.position.set(x+Math.sin(t)*1.8,.9,z+Math.cos(t*.8)*1.8);
+   mesh.rotation.y=Math.atan2(Math.cos(t)*1.8,-Math.sin(t*.8)*1.44);
+   mesh.userData.isMoving=true;
+  }
+  updateR6(mesh);
+ });
  const targetX=localMesh.position.x,targetY=localMesh.position.y+.7,targetZ=localMesh.position.z;
  const cameraTarget=new THREE.Vector3(
   targetX+Math.sin(cameraYaw)*Math.cos(cameraPitch)*cameraDistance,
