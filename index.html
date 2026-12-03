@@ -517,7 +517,7 @@ function updateEnemyHealthBar(mesh,hp,maxHp){
 function updateEnemy(e){
  if(!e)return;
  let mesh=enemyMeshes.get(e.id);
- if(!e.alive){
+ if(e.alive===false){
   if(mesh){scene.remove(mesh);enemyMeshes.delete(e.id)}
   return;
  }
