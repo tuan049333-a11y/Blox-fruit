@@ -462,14 +462,17 @@ function updatePlayers(players){
 }
 function ensureEnemyVisuals(){
  if(!scene)return;
- for(let i=0;i<7;i++){
-  const id="localnpc-"+selectedServer+"-"+i;
+ const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5],[-3,-9],[3,-9]];
+ for(let i=0;i<spawn.length;i++){
+  const id="localnpc-"+selectedServer+"-"+i,[x,z]=spawn[i];
   let mesh=enemyMeshes.get(id);
   if(!mesh){
-   mesh=makeCharacter(0x9c3038);
+   mesh=makeCharacter(0xff303f);
    mesh.userData.isEnemy=true;mesh.userData.localPatrol=true;mesh.userData.phase=i*1.7;
+   mesh.userData.patrolX=x;mesh.userData.patrolZ=z;mesh.scale.setScalar(1.25);
    scene.add(mesh);enemyMeshes.set(id,mesh);
   }
+  mesh.position.set(x,.9,z);
  }
 }
 function updateEnemy(e){
@@ -536,9 +539,9 @@ function animate(){
  updateR6(localMesh);playerMeshes.forEach(updateR6);enemyMeshes.forEach(mesh=>{
   if(mesh.userData.localPatrol){
    const i=mesh.userData.phase,t=performance.now()*.00045+i;
-   const x=(i/1.7%4)*5-8,z=Math.floor(i/1.7/4)*7-3;
-   mesh.position.set(x+Math.sin(t)*1.8,.9,z+Math.cos(t*.8)*1.8);
-   mesh.rotation.y=Math.atan2(Math.cos(t)*1.8,-Math.sin(t*.8)*1.44);
+   const x=mesh.userData.patrolX,z=mesh.userData.patrolZ;
+   mesh.position.set(x+Math.sin(t)*1.0,.9,z+Math.cos(t*.8)*1.0);
+   mesh.rotation.y=Math.atan2(Math.cos(t),-Math.sin(t*.8));
    mesh.userData.isMoving=true;
   }
   updateR6(mesh);
