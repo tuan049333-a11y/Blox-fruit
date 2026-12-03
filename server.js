@@ -192,7 +192,7 @@ function emitWorld(id) {
 }
 const needXp = level => 100 + level * 35;
 function saveProgress(p) {
-  db.prepare("UPDATE users SET level=?,xp=? WHERE id=?").run(p.level,p.xp,p.userId);
+  if (p.userId) db.prepare("UPDATE users SET level=?,xp=? WHERE id=?").run(p.level,p.xp,p.userId);
 }
 function addXp(p, amount) {
   p.xp += amount;
@@ -206,11 +206,25 @@ function addXp(p, amount) {
 
 io.use((socket, next) => {
   const userId = socket.request.session?.userId;
-  if (!userId) return next(new Error("NOT_AUTHENTICATED"));
-  const user = db.prepare("SELECT * FROM users WHERE id=?").get(userId);
-  if (!user) return next(new Error("NOT_AUTHENTICATED"));
-  socket.data.user = user;
-  next();
+  if (userId) {
+    const user = db.prepare("SELECT * FROM users WHERE id=?").get(userId);
+    if (!user) return next(new Error("NOT_AUTHENTICATED"));
+    socket.data.user = user;
+    socket.data.isGuest = false;
+    return next();
+  }
+  // Guest mode is intentionally account-free; progress is temporary and not persisted.
+  if (socket.handshake.auth?.guest === true) {
+    const raw = String(socket.handshake.auth?.guestName || "Guest");
+    const guestName = raw.replace(/[^a-zA-Z0-9_]/g,"").slice(0,18) || "Guest";
+    socket.data.user = {
+      id: "guest-" + socket.id, username: guestName, faction: null,
+      level: 1, xp: 0, isGuest: true
+    };
+    socket.data.isGuest = true;
+    return next();
+  }
+  next(new Error("NOT_AUTHENTICATED"));
 });
 
 function leaveRoom(socket) {
@@ -233,11 +247,11 @@ io.on("connection", socket => {
       if (!Number.isInteger(serverId) || serverId < 1 || serverId > MAX_SERVERS)
         return ack({ error: "Server không hợp lệ." });
 
-      const user = db.prepare("SELECT * FROM users WHERE id=?").get(socket.data.user.id);
-      if (!user) return ack({ error: "Tài khoản không tồn tại." });
-      if (!user.faction && !["pirate","marine"].includes(faction))
+      const user = socket.data.user;
+      if (!user) return ack({ error: "Phiên chơi không hợp lệ." });
+      if (!["pirate","marine"].includes(faction))
         return ack({ error: "Hãy chọn Hải tặc hoặc Hải quân." });
-      if (user.faction && faction && faction !== user.faction)
+      if (!socket.data.isGuest && user.faction && faction !== user.faction)
         return ack({ error: "Phe đã chọn không thể đổi." });
 
       const room = rooms.get(serverId);
@@ -246,13 +260,14 @@ io.on("connection", socket => {
         return ack({ error: "Server đã đủ 12 người." });
 
       if (socket.data.serverId && socket.data.serverId !== serverId) leaveRoom(socket);
-      const chosen = user.faction || faction;
-      if (!user.faction)
+      const chosen = socket.data.isGuest ? faction : (user.faction || faction);
+      if (!socket.data.isGuest && !user.faction)
         db.prepare("UPDATE users SET faction=? WHERE id=?").run(chosen,user.id);
 
       const player = {
-        id:socket.id, userId:user.id, name:user.username, faction:chosen,
-        x:0, z:0, rot:0, level:user.level, xp:user.xp,
+        id:socket.id, userId:socket.data.isGuest ? null : user.id,
+        isGuest:!!socket.data.isGuest, name:user.username, faction:chosen,
+        x:0, z:0, rot:0, level:user.level||1, xp:user.xp||0,
         hp:100, lastMove:now(), lastAttack:0
       };
       room.players.set(socket.id, player);
