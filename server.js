@@ -161,7 +161,7 @@ const now = () => Date.now();
 function makeRoom(id) {
   const enemies = [];
   // Place NPCs directly ahead of the default third-person camera.
-  const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5]];
+  const spawn=[[-4,4],[-2,6],[0,5],[2,6],[4,4]];
   for (let i=0;i<spawn.length;i++) {
     const [x,z]=spawn[i];
     enemies.push({
