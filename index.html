@@ -252,7 +252,7 @@ function wireSocket(){
   const mesh=enemyMeshes.get(e.id);
   if(mesh){
    if(!e.alive){scene.remove(mesh);enemyMeshes.delete(e.id)}
-   else mesh.scale.setScalar(.75+e.hp/240);
+   else updateEnemyHealthBar(mesh,e.hp,mesh.userData.enemyMaxHp||60);
   }
  });
  socket.on("chat",m=>addMessage((m.faction==="pirate"?"🏴‍☠️ ":"⚓ ")+m.name+": "+m.text));
@@ -469,12 +469,49 @@ function ensureEnemyVisuals(){
   let mesh=enemyMeshes.get(id);
   if(!mesh){
    mesh=makeCharacter(0xff303f);
-   mesh.userData.isEnemy=true;mesh.userData.localPatrol=true;mesh.userData.phase=i*1.7;
+   mesh.userData.isEnemy=true;mesh.userData.localPatrol=true;mesh.userData.phase=i*1.7;mesh.userData.enemyHp=60;mesh.userData.enemyMaxHp=60;
    mesh.userData.patrolX=x;mesh.userData.patrolZ=z;mesh.scale.setScalar(1.25);
    scene.add(mesh);enemyMeshes.set(id,mesh);
   }
   mesh.position.set(x,.9,z);
  }
+}
+function updateEnemyHealthBar(mesh,hp,maxHp){
+ if(!mesh)return;
+ hp=Math.max(0,Number.isFinite(hp)?hp:60);
+ maxHp=Math.max(1,Number.isFinite(maxHp)?maxHp:60);
+ mesh.userData.enemyHp=hp;mesh.userData.enemyMaxHp=maxHp;
+ let bar=mesh.userData.healthBar;
+ if(!bar){
+  const canvas=document.createElement("canvas");
+  canvas.width=256;canvas.height=64;
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.needsUpdate=true;
+  bar=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false}));
+  bar.scale.set(2.35,.58,1);
+  bar.position.set(0,2.55,0);
+  mesh.add(bar);
+  mesh.userData.healthBar=bar;
+  mesh.userData.healthCanvas=canvas;
+ }
+ const canvas=mesh.userData.healthCanvas,ctx=canvas.getContext("2d");
+ const ratio=Math.max(0,Math.min(1,hp/maxHp));
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="rgba(8,15,24,.88)";
+ ctx.beginPath();ctx.roundRect(4,4,248,56,14);ctx.fill();
+ ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=4;
+ ctx.beginPath();ctx.roundRect(4,4,248,56,14);ctx.stroke();
+ ctx.fillStyle="#35151b";
+ ctx.beginPath();ctx.roundRect(14,14,228,36,9);ctx.fill();
+ if(ratio>0){
+  ctx.fillStyle=ratio>.55?"#35e06f":ratio>.25?"#ffc247":"#ff424d";
+  ctx.beginPath();ctx.roundRect(14,14,Math.max(0,228*ratio),36,9);ctx.fill();
+ }
+ ctx.font="bold 25px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.lineWidth=4;ctx.strokeStyle="#111923";
+ const label=Math.ceil(hp)+" / "+Math.ceil(maxHp);
+ ctx.strokeText(label,128,32);ctx.fillStyle="#ffffff";ctx.fillText(label,128,32);
+ bar.material.map.needsUpdate=true;
 }
 function updateEnemy(e){
  if(!e)return;
@@ -486,12 +523,13 @@ function updateEnemy(e){
  if(!mesh){
   // Classic blocky R6 NPC: head, torso, two arms and two legs.
   mesh=makeCharacter(0x9c3038);
-  mesh.userData.isEnemy=true;
+  mesh.userData.isEnemy=true;mesh.userData.enemyHp=60;mesh.userData.enemyMaxHp=60;
   scene.add(mesh);enemyMeshes.set(e.id,mesh);
  }
  mesh.position.set(e.x,.9,e.z);
  if(Number.isFinite(e.rot))mesh.rotation.y=e.rot;
  mesh.userData.isMoving=!!e.moving;
+ updateEnemyHealthBar(mesh,Number.isFinite(e.hp)?e.hp:mesh.userData.enemyHp,Number.isFinite(e.maxHp)?e.maxHp:mesh.userData.enemyMaxHp);
 }
 function updateEnemies(enemies){
  const list=Array.isArray(enemies)?enemies:[];
