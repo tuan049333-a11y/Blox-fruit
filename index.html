@@ -208,6 +208,8 @@ async function enterGame(){
   $("serverLabel").textContent="Server "+selectedServer;
   updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});
   if(!renderer)init3D();
+  // Spawn visible R6 patrols immediately; server NPC snapshots take over when received.
+  ensureEnemyVisuals();
   // Ask for a fresh authoritative snapshot after the 3D scene exists.
   if(socket?.connected)socket.emit("requestWorld");
   if(pendingWorldState){
