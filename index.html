@@ -237,9 +237,10 @@ function wireSocket(){
  socket.on("worldState",state=>{
   if(!state)return;
   if(!$("game")||!scene){pendingWorldState=state;return}
-  updatePlayers(state.players);updateEnemies(state.enemies);
+  updatePlayers(Array.isArray(state.players)?state.players:[]);
+  updateEnemies(Array.isArray(state.enemies)?state.enemies:[]);
   if(!Array.isArray(state.enemies)||state.enemies.length===0)ensureEnemyVisuals();
-  $("online").textContent=state.players.length;
+  $("online").textContent=(state.players||[]).length;
  });
  socket.on("playerMoved",p=>{
   const mesh=playerMeshes.get(p.id);
@@ -493,9 +494,19 @@ function updateEnemy(e){
  mesh.userData.isMoving=!!e.moving;
 }
 function updateEnemies(enemies){
- const alive=new Set(enemies.filter(e=>e.alive).map(e=>e.id));
- for(const [id,mesh] of enemyMeshes)if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
- enemies.forEach(updateEnemy);
+ const list=Array.isArray(enemies)?enemies:[];
+ const alive=new Set(list.filter(e=>e&&e.alive).map(e=>e.id));
+ const hasServerEnemies=alive.size>0;
+ for(const [id,mesh] of enemyMeshes){
+  // Keep client patrols when the server has no enemy snapshot.
+  if(id.startsWith("localnpc-")){
+   if(hasServerEnemies){scene.remove(mesh);enemyMeshes.delete(id)}
+   continue;
+  }
+  if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
+ }
+ list.forEach(updateEnemy);
+ if(!hasServerEnemies)ensureEnemyVisuals();
 }
 function resize3D(){
  if(!renderer)return;camera.aspect=innerWidth/innerHeight;
