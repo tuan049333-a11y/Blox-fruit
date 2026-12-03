@@ -266,6 +266,11 @@ io.on("connection", socket => {
     }
   });
 
+  socket.on("requestWorld", () => {
+    const serverId=socket.data.serverId;
+    if(serverId && rooms.has(serverId)) emitWorld(serverId);
+  });
+
   socket.on("leaveGame", () => leaveRoom(socket));
 
   socket.on("move", data => {
