@@ -474,6 +474,7 @@ function ensureEnemyVisuals(){
    scene.add(mesh);enemyMeshes.set(id,mesh);
   }
   mesh.position.set(x,.9,z);
+  updateEnemyHealthBar(mesh,mesh.userData.enemyHp||60,mesh.userData.enemyMaxHp||60);
  }
 }
 function updateEnemyHealthBar(mesh,hp,maxHp){
