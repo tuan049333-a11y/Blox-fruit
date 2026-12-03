@@ -463,24 +463,24 @@ function updatePlayers(players){
 }
 function ensureEnemyVisuals(){
  if(!scene)return;
- const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5],[-3,-9],[3,-9]];
+ const spawn=[[-4,-5],[-2,-6],[0,-6],[2,-6],[4,-5]];
  for(let i=0;i<spawn.length;i++){
   const id="localnpc-"+selectedServer+"-"+i,[x,z]=spawn[i];
   let mesh=enemyMeshes.get(id);
   if(!mesh){
    mesh=makeCharacter(0xff303f);
-   mesh.userData.isEnemy=true;mesh.userData.localPatrol=true;mesh.userData.phase=i*1.7;mesh.userData.enemyHp=60;mesh.userData.enemyMaxHp=60;
+   mesh.userData.isEnemy=true;mesh.userData.localPatrol=true;mesh.userData.phase=i*1.7;mesh.userData.enemyHp=100;mesh.userData.enemyMaxHp=100;
    mesh.userData.patrolX=x;mesh.userData.patrolZ=z;mesh.scale.setScalar(1.25);
    scene.add(mesh);enemyMeshes.set(id,mesh);
   }
   mesh.position.set(x,.9,z);
-  updateEnemyHealthBar(mesh,mesh.userData.enemyHp||60,mesh.userData.enemyMaxHp||60);
+  updateEnemyHealthBar(mesh,mesh.userData.enemyHp??100,mesh.userData.enemyMaxHp??100);
  }
 }
 function updateEnemyHealthBar(mesh,hp,maxHp){
  if(!mesh)return;
- hp=Math.max(0,Number.isFinite(hp)?hp:60);
- maxHp=Math.max(1,Number.isFinite(maxHp)?maxHp:60);
+ hp=Math.max(0,Number.isFinite(hp)?hp:100);
+ maxHp=Math.max(1,Number.isFinite(maxHp)?maxHp:100);
  mesh.userData.enemyHp=hp;mesh.userData.enemyMaxHp=maxHp;
  let bar=mesh.userData.healthBar;
  if(!bar){
@@ -524,7 +524,7 @@ function updateEnemy(e){
  if(!mesh){
   // Classic blocky R6 NPC: head, torso, two arms and two legs.
   mesh=makeCharacter(0x9c3038);
-  mesh.userData.isEnemy=true;mesh.userData.enemyHp=60;mesh.userData.enemyMaxHp=60;
+  mesh.userData.isEnemy=true;mesh.userData.enemyHp=100;mesh.userData.enemyMaxHp=100;
   scene.add(mesh);enemyMeshes.set(e.id,mesh);
  }
  mesh.position.set(e.x,.9,e.z);
@@ -537,12 +537,14 @@ function updateEnemies(enemies){
  const alive=new Set(list.filter(e=>e&&e.alive).map(e=>e.id));
  const hasServerEnemies=alive.size>0;
  for(const [id,mesh] of enemyMeshes){
-  // Client patrol NPCs are permanent visible fallback enemies.
-  // Keep them even when server NPCs exist, so a broken server mesh cannot leave the island empty.
-  if(id.startsWith("localnpc-"))continue;
-  if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
- }
- list.forEach(updateEnemy);
+   // Remove fallback patrols when server NPCs exist, keeping the total at five.
+   if(id.startsWith("localnpc-")){
+    if(hasServerEnemies){scene.remove(mesh);enemyMeshes.delete(id)}
+    continue;
+   }
+   if(!alive.has(id)){scene.remove(mesh);enemyMeshes.delete(id)}
+  }
+  list.forEach(updateEnemy);
  if(!hasServerEnemies)ensureEnemyVisuals();
 }
 function resize3D(){
