@@ -233,7 +233,7 @@ $("register").onclick=()=>auth("register");
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")auth("login")});
 async function boot(){
  try{const result=await api("/api/me");me=result.user;showHome()}
- catch(_){$("auth").style.display="grid"}
+ catch(_){showHome()}
 }
 function showHome(){
  $("auth").style.display="none";$("lobby").style.display="none";$("game").style.display="none";$("home").style.display="block";
@@ -241,7 +241,11 @@ function showHome(){
 }
 function startTBlockGame(){
  $("home").style.display="none";
- if(me)showLobby();else $("auth").style.display="grid";
+ if(!me){
+  const guestName="Guest"+Math.floor(1000+Math.random()*9000);
+  me={id:"guest-"+guestName,username:guestName,faction:null,level:1,xp:0,isGuest:true};
+ }
+ showLobby();
 }
 function showLobby(){
  $("home").style.display="none";
@@ -259,7 +263,7 @@ $("logout").onclick=async()=>{
  try{
   if(socket){socket.disconnect();socket=null}
   if(!me?.isGuest)await api("/api/logout",{});
-  me=null;chosenFaction=null;$("lobby").style.display="none";$("auth").style.display="grid";
+  me=null;chosenFaction=null;$("lobby").style.display="none";$("game").style.display="none";showHome();
   $("password").value="";authError("");
  }catch(e){$("lobbyError").textContent=e.message}
 };
