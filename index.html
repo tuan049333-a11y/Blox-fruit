@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Blox Fruit Browser</title>
+<title>TBLOCK — Khám phá trò chơi</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{width:100%;height:100%;height:100dvh;margin:0}body{background:#071321;color:#eef7ff;font-family:system-ui,Arial;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 button,input{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:#12a8b5;color:#00151b;font-weight:800;cursor:pointer}
@@ -48,9 +48,105 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 @media (pointer:coarse) and (min-width:701px){#mobile{display:grid}#chatbox{width:300px}#messages{height:80px}}
 @media (orientation:portrait) and (pointer:coarse){#statsPanel{width:min(330px,70vw);bottom:max(14px,env(safe-area-inset-bottom))}.statsLevel strong{font-size:21px}.statsTrack{height:22px}.xpTrack{height:14px}#mobile{width:clamp(205px,38vw,250px);height:clamp(205px,38vw,250px);bottom:max(150px,calc(env(safe-area-inset-bottom) + 145px))}#actions{transform:scale(.9);transform-origin:bottom right}#chatbox{width:42vw;max-width:300px}#hud{gap:5px}.hudbox{font-size:11px;padding:6px 8px}}
 @media (max-height:500px){#mobile{width:clamp(210px,28vh,270px);height:clamp(210px,28vh,270px);bottom:max(105px,calc(env(safe-area-inset-bottom) + 100px))}#actions{bottom:max(8px,env(safe-area-inset-bottom))}#chatbox{top:max(65px,calc(env(safe-area-inset-top) + 60px));bottom:auto}#messages{height:45px}}
+
+/* TBLOCK discovery shell */
+#home{position:fixed;inset:0;z-index:8;display:block;overflow:auto;background:#f4f6fb;color:#182230;font-family:Inter,system-ui,Arial}
+#home *{box-sizing:border-box}
+.tb-layout{min-height:100%;display:grid;grid-template-columns:238px minmax(0,1fr)}
+.tb-side{background:#fff;border-right:1px solid #e5e9f0;padding:22px 14px;position:sticky;top:0;height:100dvh}
+.tb-brand{font-size:27px;font-weight:1000;letter-spacing:-1.5px;color:#1769e8;padding:8px 12px 28px}
+.tb-brand b{color:#17243a}
+.tb-nav{display:grid;gap:7px}
+.tb-nav button{background:transparent;color:#354258;text-align:left;border-radius:11px;padding:12px;font-weight:750}
+.tb-nav button.active,.tb-nav button:hover{background:#eaf2ff;color:#1769e8}
+.tb-main{min-width:0;padding:22px clamp(16px,3vw,42px) 42px;max-width:1500px;width:100%;margin:auto}
+.tb-top{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:25px}
+.tb-search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e1e7ef;border-radius:13px;padding:0 14px;max-width:560px;flex:1}
+.tb-search input{border:0;background:transparent;color:#182230;margin:0;outline:none}
+.tb-account{background:#fff!important;color:#24334b!important;border:1px solid #e1e7ef!important}
+.tb-hero{border-radius:22px;padding:clamp(22px,4vw,42px);background:linear-gradient(115deg,#155bd5,#378df3 62%,#62c8ff);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;position:relative}
+.tb-hero h1{font-size:clamp(27px,4vw,44px);line-height:1.06;color:white;margin:0 0 12px;letter-spacing:-1.5px}
+.tb-hero p{max-width:530px;color:#e5f2ff;line-height:1.55;margin:0 0 20px}
+.tb-hero button{background:#fff;color:#1758bb;padding:13px 22px}
+.tb-hero-art{font-size:clamp(70px,12vw,140px);filter:drop-shadow(0 15px 12px #073a8266);padding:0 18px}
+.tb-section{margin-top:30px}
+.tb-section h2{font-size:22px;color:#182230;margin:0 0 14px}
+.tb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:17px}
+.tb-card{background:#fff;border:1px solid #e7ebf2;border-radius:16px;overflow:hidden;box-shadow:0 3px 12px #1c31500a}
+.tb-thumb{height:142px;display:flex;align-items:center;justify-content:center;font-size:64px;color:#fff;position:relative}
+.tb-thumb.blue{background:linear-gradient(135deg,#0e5acb,#56b7ff)}
+.tb-thumb.purple{background:linear-gradient(135deg,#5736b8,#b78cff)}
+.tb-thumb.green{background:linear-gradient(135deg,#087f67,#68d6a2)}
+.tb-thumb.orange{background:linear-gradient(135deg,#bb5b19,#ffca72)}
+.tb-cardbody{padding:14px}
+.tb-cardbody strong{font-size:16px}
+.tb-cardbody p{font-size:12px;color:#718096;margin:5px 0 12px}
+.tb-cardbody button{width:100%;padding:10px;background:#1769e8;color:#fff}
+.tb-cardbody button:disabled{background:#e9edf4;color:#8b96a7;cursor:default;opacity:1}
+.tb-tag{position:absolute;top:10px;left:10px;background:#ffffffdf;color:#26364e;border-radius:7px;padding:4px 8px;font-size:10px;font-weight:900}
+.tb-empty{font-size:13px;color:#758196;margin-top:4px}
+.tb-mobilebar{display:none}
+@media(max-width:760px){
+ .tb-layout{display:block;padding-bottom:68px}.tb-side{display:none}.tb-main{padding:14px 13px 30px}
+ .tb-top{gap:8px}.tb-brand{display:block;font-size:23px;padding:0}
+ .tb-search{max-width:none}.tb-search input{min-width:0}
+ .tb-hero{padding:22px 18px}.tb-hero-art{font-size:66px;padding:0}
+ .tb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .tb-thumb{height:112px;font-size:48px}.tb-cardbody{padding:11px}.tb-cardbody strong{font-size:14px}
+ .tb-mobilebar{display:flex;position:fixed;z-index:9;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e9f0;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom))}
+ .tb-mobilebar button{background:transparent;color:#526176;font-size:11px;padding:5px;display:grid;gap:3px;justify-items:center}
+}
+
 </style>
 </head>
 <body>
+
+<div id="home">
+ <div class="tb-layout">
+  <aside class="tb-side">
+   <div class="tb-brand">T<span style="color:#17243a">BLOCK</span></div>
+   <nav class="tb-nav">
+    <button class="active" data-tab="home">⌂ &nbsp; Trang chủ</button>
+    <button data-tab="discover">◈ &nbsp; Khám phá</button>
+    <button data-tab="favorites">♡ &nbsp; Yêu thích</button>
+    <button data-tab="profile">☻ &nbsp; Hồ sơ</button>
+   </nav>
+   <div style="position:absolute;bottom:22px;left:25px;color:#9aa5b5;font-size:11px">TBLOCK • PLAY YOUR WORLD</div>
+  </aside>
+  <main class="tb-main">
+   <div class="tb-top">
+    <div class="tb-brand" style="display:none" id="tbMobileBrand">TBLOCK</div>
+    <label class="tb-search"><span>⌕</span><input id="tbSearch" placeholder="Tìm kiếm trò chơi..." autocomplete="off"></label>
+    <button class="tb-account" id="tbAccount">Đăng nhập</button>
+   </div>
+   <section class="tb-hero">
+    <div><div style="font-size:12px;font-weight:900;letter-spacing:2px;margin-bottom:10px;color:#d9ecff">CHÀO MỪNG ĐẾN VỚI</div><h1>Khám phá thế giới<br>của riêng bạn.</h1><p>Chọn trò chơi, tham gia cùng bạn bè và bắt đầu cuộc phiêu lưu trên TBLOCK.</p><button id="tbHeroPlay">▶ &nbsp; Chơi ngay</button></div>
+    <div class="tb-hero-art">🎮</div>
+   </section>
+   <section class="tb-section"><h2 id="tbSectionTitle">Trò chơi nổi bật</h2>
+    <div class="tb-grid" id="tbGames">
+     <article class="tb-card" data-search="blox fruit phiêu lưu anime pirate">
+      <div class="tb-thumb blue"><span class="tb-tag">NỔI BẬT</span>🏴‍☠️</div>
+      <div class="tb-cardbody"><strong>Blox Fruit</strong><p>Phiêu lưu • Đánh quái • Khám phá đảo</p><button class="tb-play">▶ Chơi</button></div>
+     </article>
+     <article class="tb-card" data-search="mega obby parkour vượt chướng ngại vật">
+      <div class="tb-thumb purple">🏃</div><div class="tb-cardbody"><strong>Mega Obby</strong><p>Vượt chướng ngại vật</p><button disabled>Sắp ra mắt</button></div>
+     </article>
+     <article class="tb-card" data-search="pet simulator thú cưng">
+      <div class="tb-thumb green">🐾</div><div class="tb-cardbody"><strong>Pet Simulator</strong><p>Sưu tập thú cưng</p><button disabled>Sắp ra mắt</button></div>
+     </article>
+     <article class="tb-card" data-search="city life thành phố nhập vai">
+      <div class="tb-thumb orange">🏙️</div><div class="tb-cardbody"><strong>City Life</strong><p>Nhập vai trong thành phố</p><button disabled>Sắp ra mắt</button></div>
+     </article>
+    </div>
+    <p class="tb-empty" id="tbNoResults" style="display:none">Không tìm thấy trò chơi phù hợp.</p>
+   </section>
+   <section class="tb-section"><h2>Tiếp tục khám phá</h2><p class="tb-empty">Blox Fruit là trò chơi đầu tiên trên TBLOCK. Nhiều thế giới mới sẽ được bổ sung sau.</p></section>
+  </main>
+ </div>
+ <div class="tb-mobilebar"><button data-tab="home">⌂<span>Trang chủ</span></button><button data-tab="discover">◈<span>Khám phá</span></button><button data-tab="favorites">♡<span>Yêu thích</span></button><button data-tab="profile">☻<span>Hồ sơ</span></button></div>
+</div>
+
 <div id="auth"><div class="panel">
 <h1>🏴‍☠️ BLOX FRUIT BROWSER</h1><p class="muted">Game 3D Multiplayer • Hải tặc vs Hải quân • 30 server</p>
 <div id="authError" style="color:#ff9c9c;min-height:20px"></div>
@@ -122,7 +218,7 @@ async function auth(action){
  const buttons=[$("login"),$("register")];buttons.forEach(b=>b.disabled=true);
  try{
   const result=await api("/api/"+action,{username:$("username").value,password:$("password").value});
-  me=result.user;showLobby();
+  me=result.user;showHome();
  }catch(e){authError(e.message)}
  finally{buttons.forEach(b=>b.disabled=false)}
 }
@@ -136,10 +232,19 @@ $("login").onclick=()=>auth("login");
 $("register").onclick=()=>auth("register");
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")auth("login")});
 async function boot(){
- try{const result=await api("/api/me");me=result.user;showLobby()}
+ try{const result=await api("/api/me");me=result.user;showHome()}
  catch(_){$("auth").style.display="grid"}
 }
+function showHome(){
+ $("auth").style.display="none";$("lobby").style.display="none";$("game").style.display="none";$("home").style.display="block";
+ $("tbAccount").textContent=me?"👤 "+me.username:"Đăng nhập";
+}
+function startTBlockGame(){
+ $("home").style.display="none";
+ if(me)showLobby();else $("auth").style.display="grid";
+}
 function showLobby(){
+ $("home").style.display="none";
  $("auth").style.display="none";$("game").style.display="none";$("lobby").style.display="block";
  $("welcome").textContent="Xin chào, "+me.username+(me.isGuest?" • Chơi khách • Tiến trình tạm thời":" • Level "+me.level);
  chosenFaction=me.faction;
@@ -230,6 +335,22 @@ async function enterGame(){
  }finally{button.disabled=false;button.textContent="VÀO GAME"}
 }
 $("play").onclick=enterGame;
+// TBLOCK discovery interactions
+$("tbHeroPlay").onclick=startTBlockGame;
+document.querySelectorAll(".tb-play").forEach(b=>b.onclick=startTBlockGame);
+$("tbAccount").onclick=()=>{if(me)showLobby();else{$("home").style.display="none";$("auth").style.display="grid"}};
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{
+ const tab=b.dataset.tab;
+ if(tab==="profile"){$("tbAccount").click();return}
+ if(tab==="favorites"){notice("Danh sách yêu thích sẽ được bổ sung sau.");return}
+ $("tbSectionTitle").textContent=tab==="discover"?"Khám phá trò chơi":"Trò chơi nổi bật";
+ document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));
+}));
+$("tbSearch").addEventListener("input",e=>{
+ const q=e.target.value.trim().toLocaleLowerCase("vi");let shown=0;
+ document.querySelectorAll("#tbGames .tb-card").forEach(card=>{const ok=(card.dataset.search+" "+card.innerText).toLocaleLowerCase("vi").includes(q);card.style.display=ok?"":"none";if(ok)shown++});
+ $("tbNoResults").style.display=shown?"none":"block";
+});
 function wireSocket(){
  socket.on("connect_error",error=>{
   if($("lobby").style.display!=="none")
