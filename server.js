@@ -15,7 +15,7 @@ if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   process.exit(1);
 }
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, "data", "game.db");
+const DB_PATH = process.env.DB_PATH || (process.env.RENDER ? "/var/data/game.db" : path.join(__dirname, "data", "game.db"));
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
