@@ -17,6 +17,8 @@ const pool=new Pool({connectionString:DATABASE_URL,ssl:DATABASE_URL.includes("lo
 async function initDatabase(){
  await pool.query("CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL, faction TEXT, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users(LOWER(username))");
+ await pool.query("CREATE TABLE IF NOT EXISTS user_sessions (sid VARCHAR NOT NULL PRIMARY KEY, sess JSON NOT NULL, expire TIMESTAMP(6) NOT NULL)");
+ await pool.query("CREATE INDEX IF NOT EXISTS user_sessions_expire_idx ON user_sessions(expire)");
 }
 const app=express(),server=http.createServer(app),io=new Server(server);
 app.set("trust proxy",1);app.use(express.json({limit:"20kb"}));
