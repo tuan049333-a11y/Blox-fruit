@@ -91,6 +91,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 .tb-mobilebar{display:none}
 .tb-rowhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .tb-seeall{background:transparent;color:#303943;padding:6px 0;font-size:13px}
+.tb-friends-card{background:#fff;border:1px solid #e2e6eb;border-radius:15px;padding:20px;max-width:950px;box-shadow:0 5px 18px #15243a0a}.tb-friends-card h3{font-size:15px;margin:4px 0 12px;color:#202832}.tb-friend-search{display:flex;gap:9px;max-width:620px}.tb-friend-search input{margin:0;background:#f7f8fa;color:#202832;border:1px solid #d9dfe6;border-radius:9px;min-width:0}.tb-friend-search button{white-space:nowrap;background:#2563c7;color:white;border-radius:9px}.tb-friend-columns{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:24px}.tb-friend-columns>div{background:#f7f9fb;border:1px solid #e8ebef;border-radius:12px;padding:14px;min-width:0}.tb-friend-empty{font-size:13px;color:#737e8b}.tb-friend-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e6e9ed;font-size:13px;color:#303945}.tb-friend-row:last-child{border-bottom:0}.tb-friend-row button{padding:7px 10px;background:#e5edf9;color:#1d55a2;border-radius:8px;white-space:nowrap}.tb-friend-row button.accept{background:#dff5e8;color:#16743d}.tb-friend-message{font-size:13px;color:#3866a5;min-height:18px;margin:12px 0 0}
 @media(max-width:760px){
  .tb-layout{display:block;padding-bottom:66px}.tb-side{display:none}.tb-main{padding:0 13px 30px}
  .tb-top{height:60px;gap:8px}.tb-brand{display:block;font-size:23px;padding:0}
@@ -100,6 +101,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
  .tb-thumb{height:112px;font-size:49px}.tb-cardbody{padding:10px}.tb-cardbody strong{font-size:14px}
  .tb-mobilebar{display:flex;position:fixed;z-index:9;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
  .tb-mobilebar button{background:transparent;color:#424a55;font-size:11px;padding:5px;display:grid;gap:3px;justify-items:center}
+ .tb-friends-card{padding:13px}.tb-friend-columns{grid-template-columns:1fr;gap:12px}.tb-friend-search{gap:6px}.tb-friend-search button{padding:9px}
 }
 
 </style>
@@ -113,6 +115,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
    <nav class="tb-nav">
     <button class="active" data-tab="home">⌂ &nbsp; Trang chủ</button>
     <button data-tab="discover">◈ &nbsp; Khám phá</button>
+    <button data-tab="friends">👥 &nbsp; Bạn bè</button>
     <button data-tab="favorites">♡ &nbsp; Yêu thích</button>
     <button data-tab="profile">☻ &nbsp; Hồ sơ</button>
    </nav>
@@ -128,7 +131,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
     <div><div style="font-size:12px;font-weight:900;letter-spacing:2px;margin-bottom:10px;color:#d9e6f3">CHÀO MỪNG ĐẾN VỚI TBLOCK</div><h1>Khám phá. Chơi.<br>Kết nối bạn bè.</h1><p>Hàng loạt thế giới đang chờ bạn khám phá. Chọn một trò chơi và bắt đầu ngay.</p><button id="tbHeroPlay">▶ &nbsp; Chơi Anime Ocean</button></div>
     <div class="tb-hero-art">🎮</div>
    </section>
-   <section class="tb-section">
+   <section class="tb-section" id="tbGamesSection">
     <div class="tb-rowhead"><h2 id="tbSectionTitle">Trò chơi đề xuất</h2><button class="tb-seeall" data-tab="discover">Xem tất cả ›</button></div>
     <div class="tb-grid" id="tbGames">
      <article class="tb-card" data-search="anime ocean blox fruit anime phiêu lưu hải tặc">
@@ -151,9 +154,10 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
     <p class="tb-empty" id="tbNoResults" style="display:none">Không tìm thấy trò chơi phù hợp.</p>
    </section>
    <section class="tb-section"><h2>Tiếp tục khám phá</h2><p class="tb-empty">Các trò chơi mới sẽ xuất hiện tại đây khi được phát hành.</p></section>
+   <section class="tb-section" id="tbFriendsSection" style="display:none"><div class="tb-rowhead"><h2>👥 Bạn bè</h2><button class="tb-seeall" id="tbFriendsRefresh">↻ Làm mới</button></div><div class="tb-friends-card"><h3>Tìm người chơi</h3><div class="tb-friend-search"><input id="homeFriendSearch" placeholder="Nhập tên người chơi..." maxlength="18"><button id="homeFriendSearchBtn">Tìm kiếm</button></div><div id="homeFriendSearchResults" class="tb-friend-results"></div><div class="tb-friend-columns"><div><h3>📨 Lời mời kết bạn</h3><div id="homeFriendRequests" class="tb-friend-empty">Đang tải...</div></div><div><h3>🟢 Bạn bè của bạn</h3><div id="homeFriendList" class="tb-friend-empty">Đang tải...</div></div></div><p id="homeFriendMessage" class="tb-friend-message"></p></div></section>
   </main>
  </div>
- <div class="tb-mobilebar"><button data-tab="home">⌂<span>Trang chủ</span></button><button data-tab="discover">◈<span>Khám phá</span></button><button data-tab="favorites">♡<span>Yêu thích</span></button><button data-tab="profile">☻<span>Hồ sơ</span></button></div>
+ <div class="tb-mobilebar"><button data-tab="home">⌂<span>Trang chủ</span></button><button data-tab="discover">◈<span>Khám phá</span></button><button data-tab="friends">👥<span>Bạn bè</span></button><button data-tab="profile">☻<span>Hồ sơ</span></button></div>
 </div>
 
 <div id="auth"><div class="panel">
@@ -255,7 +259,7 @@ async function boot(){
 }
 function showHome(){
  $("auth").style.display="none";$("lobby").style.display="none";$("game").style.display="none";$("home").style.display="block";
- $("tbAccount").textContent=me?"👤 "+me.username:"Đăng nhập";
+ $("tbAccount").textContent=me?"👤 "+me.username:"Đăng nhập";showHomeTab("home");
 }
 function startTBlockGame(){
  $("home").style.display="none";
@@ -277,6 +281,11 @@ function showLobby(){
  $("marine").style.opacity=(!chosenFaction||chosenFaction==="marine")?"1":".35";
  if(!me.isGuest)loadFriends();else $("friendsPanel").style.display="none";
 }
+
+async function loadHomeFriends(){if(!me||me.isGuest)return;$("homeFriendRequests").textContent="Đang tải...";$("homeFriendList").textContent="Đang tải...";try{const data=await api("/api/friends");const incoming=data.friends.filter(x=>x.direction==="received"),outgoing=data.friends.filter(x=>x.direction==="sent"),accepted=data.friends.filter(x=>x.direction==="friend");const req=$("homeFriendRequests");req.innerHTML="";if(!incoming.length&&!outgoing.length)req.textContent="Không có lời mời kết bạn.";incoming.forEach(friend=>{const row=document.createElement("div");row.className="tb-friend-row";const name=document.createElement("span");name.textContent=friend.username+" • Lv."+friend.level;const actions=document.createElement("span");const yes=document.createElement("button");yes.className="accept";yes.textContent="Chấp nhận";yes.onclick=()=>homeRespondFriend(friend.id,"accept");const no=document.createElement("button");no.textContent="Từ chối";no.style.marginLeft="5px";no.onclick=()=>homeRespondFriend(friend.id,"decline");actions.append(yes,no);row.append(name,actions);req.appendChild(row)});outgoing.forEach(friend=>{const row=document.createElement("div");row.className="tb-friend-row";row.textContent="Đã gửi lời mời: "+friend.username+" • đang chờ";req.appendChild(row)});const list=$("homeFriendList");list.innerHTML="";if(!accepted.length)list.textContent="Bạn chưa có bạn bè. Hãy tìm người chơi để kết bạn.";accepted.forEach(friend=>{const row=document.createElement("div");row.className="tb-friend-row";row.textContent="🟢 "+friend.username+" • Lv."+friend.level;list.appendChild(row)})}catch(e){$("homeFriendRequests").textContent=e.message}}
+async function searchHomeFriends(){const q=$("homeFriendSearch").value.trim();$("homeFriendSearchResults").innerHTML="";if(q.length<2){$("homeFriendMessage").textContent="Nhập ít nhất 2 ký tự.";return}try{const data=await api("/api/users/search?q="+encodeURIComponent(q));if(!data.users.length){$("homeFriendSearchResults").textContent="Không tìm thấy người chơi.";return}data.users.forEach(user=>{const row=document.createElement("div");row.className="tb-friend-row";const name=document.createElement("span");name.textContent=user.username+" • Lv."+user.level;const btn=document.createElement("button");btn.textContent="＋ Kết bạn";btn.onclick=async()=>{try{const result=await api("/api/friends/request",{username:user.username});$("homeFriendMessage").textContent=result.message;await loadHomeFriends()}catch(e){$("homeFriendMessage").textContent=e.message}};row.append(name,btn);$("homeFriendSearchResults").appendChild(row)})}catch(e){$("homeFriendMessage").textContent=e.message}}
+async function homeRespondFriend(userId,action){try{const result=await api("/api/friends/respond",{userId,action});$("homeFriendMessage").textContent=result.message;await loadHomeFriends()}catch(e){$("homeFriendMessage").textContent=e.message}}
+$("homeFriendSearchBtn").onclick=searchHomeFriends;$("homeFriendSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchHomeFriends()});$("tbFriendsRefresh").onclick=loadHomeFriends;
 async function loadFriends(){
  if(!me||me.isGuest)return;
  $("friendsPanel").style.display="block";
@@ -408,13 +417,8 @@ $("play").onclick=enterGame;
 $("tbHeroPlay").onclick=startTBlockGame;
 document.querySelectorAll(".tb-play").forEach(b=>b.onclick=startTBlockGame);
 $("tbAccount").onclick=()=>{if(me)showLobby();else{$("home").style.display="none";$("auth").style.display="grid"}};
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{
- const tab=b.dataset.tab;
- if(tab==="profile"){$("tbAccount").click();return}
- if(tab==="favorites"){notice("Danh sách yêu thích sẽ được bổ sung sau.");return}
- $("tbSectionTitle").textContent=tab==="discover"?"Khám phá trò chơi":"Trò chơi nổi bật";
- document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));
-}));
+function showHomeTab(tab){const friends=tab==="friends";$("tbFriendsSection").style.display=friends?"block":"none";$("tbGamesSection").style.display=friends?"none":"block";document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(friends){if(!me||me.isGuest)$("homeFriendMessage").textContent="Bạn cần đăng nhập tài khoản để sử dụng Bạn bè.";else loadHomeFriends()}else $("tbSectionTitle").textContent=tab==="discover"?"Khám phá trò chơi":"Trò chơi đề xuất";}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{const tab=b.dataset.tab;if(tab==="profile"){$("tbAccount").click();return}if(tab==="favorites"){notice("Danh sách yêu thích sẽ được bổ sung sau.");return}if(tab==="friends"&&(!me||me.isGuest)){$("home").style.display="none";$("auth").style.display="grid";authError("Đăng nhập để xem và kết bạn với người chơi khác.");return}showHomeTab(tab)}));
 $("tbSearch").addEventListener("input",e=>{
  const q=e.target.value.trim().toLocaleLowerCase("vi");let shown=0;
  document.querySelectorAll("#tbGames .tb-card").forEach(card=>{const ok=(card.dataset.search+" "+card.innerText).toLocaleLowerCase("vi").includes(q);card.style.display=ok?"":"none";if(ok)shown++});
