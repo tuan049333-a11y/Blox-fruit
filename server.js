@@ -92,7 +92,7 @@ app.post("/api/friends/respond",requireLogin,async(req,res)=>{
  try{
   const other=String(req.body?.userId||"");
   const action=req.body?.action;
-  if(!/^\\d+$/.test(other)||!["accept","decline"].includes(action))return res.status(400).json({error:"Yêu cầu không hợp lệ."});
+  if(!/^\d+$/.test(other)||!["accept","decline"].includes(action))return res.status(400).json({error:"Yêu cầu không hợp lệ."});
   const q=await pool.query(`UPDATE friendships SET status=$1,updated_at=NOW()
    WHERE user_low=LEAST($2::bigint,$3::bigint) AND user_high=GREATEST($2::bigint,$3::bigint)
    AND status='pending' AND (CASE WHEN requested_by=user_low THEN user_high ELSE user_low END)=$2::bigint
