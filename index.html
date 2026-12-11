@@ -178,7 +178,7 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 
 <div id="game">
 <div id="hud">
-<div class="hudbox"><b id="playerName">Player</b> • <span id="factionLabel"></span><br>Level <b id="level">1</b> • EXP <span id="xp">0</span>/<span id="need">135</span><br><span id="serverLabel"></span></div>
+<div class="hudbox"><b id="playerName">Player</b> • <span id="factionLabel"></span><br>Level <b id="level">1</b> • EXP <span id="xp">0</span>/<span id="need">135</span><br>💰 Beli <b id="beliValue">0</b><br><span id="serverLabel"></span></div>
 <div class="hudbox">👥 <span id="online">1</span>/12<br><button id="back" style="margin-top:5px;padding:6px 9px">Rời server</button></div>
 </div>
 <div id="statsPanel" aria-label="Level, health and energy">
@@ -321,12 +321,12 @@ async function enterGame(){
     else resolve(result);
    });
   });
-  me={...me,faction:ack.player.faction,level:ack.player.level,xp:ack.player.xp};
+  me={...me,faction:ack.player.faction,level:ack.player.level,xp:ack.player.xp,beli:ack.player.beli||0,fruit:ack.player.fruit||null,inventory:ack.player.inventory||[],quest:ack.player.quest||{}};
   $("lobby").style.display="none";$("game").style.display="block";
   $("playerName").textContent=me.username;
   $("factionLabel").textContent=me.faction==="pirate"?"Hải tặc":"Hải quân";
   $("serverLabel").textContent="Server "+selectedServer;
-  updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});
+  updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});\n  $("beliValue").textContent=Number(me.beli||0).toLocaleString("vi-VN");\n  questActive=!!me.quest.active;questCount=Number(me.quest.count)||0;questDone=!!me.quest.done;renderQuest();
   if(!renderer)init3D();
   // Spawn visible R6 patrols immediately; server NPC snapshots take over when received.
   ensureEnemyVisuals();
