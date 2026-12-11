@@ -24,6 +24,9 @@ async function initDatabase(){
  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
  await pool.query("CREATE TABLE IF NOT EXISTS user_sessions (sid VARCHAR NOT NULL PRIMARY KEY, sess JSON NOT NULL, expire TIMESTAMP(6) NOT NULL)");
  await pool.query("CREATE INDEX IF NOT EXISTS user_sessions_expire_idx ON user_sessions(expire)");
+ await pool.query("CREATE TABLE IF NOT EXISTS friendships (user_low BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, user_high BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, requested_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined')), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(user_low,user_high), CHECK(user_low < user_high))");
+ await pool.query("CREATE INDEX IF NOT EXISTS friendships_low_status_idx ON friendships(user_low,status)");
+ await pool.query("CREATE INDEX IF NOT EXISTS friendships_high_status_idx ON friendships(user_high,status)");
 }
 const app=express(),server=http.createServer(app),io=new Server(server);
 app.set("trust proxy",1);app.use(express.json({limit:"20kb"}));
@@ -53,6 +56,51 @@ app.post("/api/login",authLimiter,async(req,res)=>{
 });
 app.post("/api/logout",requireLogin,async(req,res)=>{try{await destroySession(req);res.clearCookie("blox.sid",{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production"});res.json({ok:true});}catch(e){console.error(e);res.status(500).json({error:"Đăng xuất không thành công."});}});
 app.get("/api/me",requireLogin,async(req,res)=>{try{const q=await pool.query("SELECT id,username,faction,level,xp,beli,fruit,inventory,quest FROM users WHERE id=$1",[req.session.userId]);if(!q.rows[0])return res.status(401).json({error:"Tài khoản không tồn tại."});res.json({user:publicUser(q.rows[0])});}catch(e){console.error(e);res.status(500).json({error:"Không đọc được tài khoản."});}});
+app.get("/api/users/search",requireLogin,async(req,res)=>{
+ try{
+  const term=String(req.query.q||"").trim();
+  if(term.length<2)return res.json({users:[]});
+  const q=await pool.query("SELECT id,username,level FROM users WHERE id<>$1 AND username ILIKE $2 ORDER BY username LIMIT 10",[req.session.userId,"%"+term.replace(/[\\%_]/g,"\\\\app.put("/api/progress",requireLogin,async(req,res)=>{")+"%"]);
+  res.json({users:q.rows});
+ }catch(e){console.error("Friend search",e);res.status(500).json({error:"Không tìm được người chơi."});}
+});
+app.get("/api/friends",requireLogin,async(req,res)=>{
+ try{
+  const id=req.session.userId;
+  const q=await pool.query(`SELECT u.id,u.username,u.level,f.status,
+   CASE WHEN f.status='accepted' THEN 'friend' WHEN f.requested_by=$1 THEN 'sent' ELSE 'received' END AS direction
+   FROM friendships f JOIN users u ON u.id=CASE WHEN f.user_low=$1 THEN f.user_high ELSE f.user_low END
+   WHERE (f.user_low=$1 OR f.user_high=$1) AND f.status IN ('pending','accepted')
+   ORDER BY CASE WHEN f.status='pending' THEN 0 ELSE 1 END,u.username`,[id]);
+  res.json({friends:q.rows});
+ }catch(e){console.error("Friend list",e);res.status(500).json({error:"Không tải được danh sách bạn bè."});}
+});
+app.post("/api/friends/request",requireLogin,async(req,res)=>{
+ try{
+  const username=String(req.body?.username||"").trim();
+  const target=await pool.query("SELECT id,username FROM users WHERE LOWER(username)=LOWER($1)",[username]);
+  if(!target.rows[0])return res.status(404).json({error:"Không tìm thấy tài khoản này."});
+  const a=BigInt(req.session.userId),b=BigInt(target.rows[0].id);
+  if(a===b)return res.status(400).json({error:"Bạn không thể tự kết bạn với mình."});
+  const low=a<b?a:b,high=a<b?b:a;
+  const q=await pool.query("INSERT INTO friendships(user_low,user_high,requested_by,status) VALUES($1,$2,$3,'pending') ON CONFLICT(user_low,user_high) DO UPDATE SET requested_by=EXCLUDED.requested_by,status='pending',updated_at=NOW() WHERE friendships.status='declined' RETURNING user_low",[low.toString(),high.toString(),a.toString()]);
+  if(!q.rows.length)return res.status(409).json({error:"Đã có lời mời hoặc hai người đã là bạn."});
+  res.json({ok:true,message:"Đã gửi lời mời kết bạn tới "+target.rows[0].username+"."});
+ }catch(e){console.error("Friend request",e);res.status(500).json({error:"Không gửi được lời mời."});}
+});
+app.post("/api/friends/respond",requireLogin,async(req,res)=>{
+ try{
+  const other=String(req.body?.userId||"");
+  const action=req.body?.action;
+  if(!/^\\d+$/.test(other)||!["accept","decline"].includes(action))return res.status(400).json({error:"Yêu cầu không hợp lệ."});
+  const q=await pool.query(`UPDATE friendships SET status=$1,updated_at=NOW()
+   WHERE user_low=LEAST($2::bigint,$3::bigint) AND user_high=GREATEST($2::bigint,$3::bigint)
+   AND status='pending' AND (CASE WHEN requested_by=user_low THEN user_high ELSE user_low END)=$2::bigint
+   RETURNING status`,[action==="accept"?"accepted":"declined",req.session.userId,other]);
+  if(!q.rows.length)return res.status(404).json({error:"Lời mời không còn tồn tại."});
+  res.json({ok:true,message:action==="accept"?"Đã chấp nhận lời mời kết bạn.":"Đã từ chối lời mời."});
+ }catch(e){console.error("Friend response",e);res.status(500).json({error:"Không xử lý được lời mời."});}
+});
 app.put("/api/progress",requireLogin,async(req,res)=>{
  try{
   const beli=Number(req.body?.beli);
@@ -84,7 +132,7 @@ function leaveRoom(s){const id=s.data.serverId;if(!id)return;const r=rooms.get(i
 io.on("connection",s=>{
  s.emit("serverCounts",counts());
  s.on("joinGame",async(payload={},ack=()=>{})=>{try{const id=Number(payload.serverId),f=payload.faction;if(!Number.isInteger(id)||id<1||id>MAX_SERVERS)return ack({error:"Server không hợp lệ."});const u=s.data.user;if(!u)return ack({error:"Phiên chơi không hợp lệ."});if(!["pirate","marine"].includes(f))return ack({error:"Hãy chọn Hải tặc hoặc Hải quân."});if(!s.data.isGuest&&u.faction&&f!==u.faction)return ack({error:"Phe đã chọn không thể đổi."});const r=rooms.get(id);if(!r.players.has(s.id)&&r.players.size>=MAX_PLAYERS)return ack({error:"Server đã đủ 12 người."});if(s.data.serverId&&s.data.serverId!==id)leaveRoom(s);const chosen=s.data.isGuest?f:(u.faction||f);if(!s.data.isGuest&&!u.faction){await pool.query("UPDATE users SET faction=$1 WHERE id=$2",[chosen,u.id]);u.faction=chosen;}const p={id:s.id,userId:s.data.isGuest?null:u.id,isGuest:!!s.data.isGuest,name:u.username,faction:chosen,x:0,z:0,rot:0,level:u.level||1,xp:u.xp||0,beli:Number(u.beli||0),fruit:u.fruit||null,inventory:u.inventory||[],hp:100,lastMove:now(),lastAttack:0,quest:{active:!!u.quest?.active,count:Number(u.quest?.count)||0,done:!!u.quest?.done}};r.players.set(s.id,p);s.data.serverId=id;s.join("server-"+id);ack({ok:true,player:{...p,xpNeeded:needXp(p.level)},serverId:id});emitWorld(id);}catch(e){console.error("joinGame",e);ack({error:"Lỗi máy chủ khi vào chiến trường."});}});
- s.on("questStart",()=>{const id=s.data.serverId;if(!id)return;const p=rooms.get(id).players.get(s.id);if(!p)return;if(p.quest.done)return s.emit("notice","Bạn đã hoàn thành nhiệm vụ này rồi!");if(p.quest.active)return s.emit("notice","Bạn đang thực hiện nhiệm vụ.");if(Math.hypot(p.x-QUEST_NPC.x,p.z-QUEST_NPC.z)>5)return s.emit("notice","Hãy đến gần NPC giao nhiệm vụ để nhận quest!");p.quest={active:true,count:0,done:false};if(p.userId)await pool.query("UPDATE users SET quest=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(p.quest),p.userId]);s.emit("questState",{...p.quest,target:QUEST_TARGET,message:"Nhiệm vụ nhận được: hạ 5 quái!"});});
+ s.on("questStart",async()=>{const id=s.data.serverId;if(!id)return;const p=rooms.get(id).players.get(s.id);if(!p)return;if(p.quest.done)return s.emit("notice","Bạn đã hoàn thành nhiệm vụ này rồi!");if(p.quest.active)return s.emit("notice","Bạn đang thực hiện nhiệm vụ.");if(Math.hypot(p.x-QUEST_NPC.x,p.z-QUEST_NPC.z)>5)return s.emit("notice","Hãy đến gần NPC giao nhiệm vụ để nhận quest!");p.quest={active:true,count:0,done:false};if(p.userId)await pool.query("UPDATE users SET quest=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(p.quest),p.userId]);s.emit("questState",{...p.quest,target:QUEST_TARGET,message:"Nhiệm vụ nhận được: hạ 5 quái!"});});
  s.on("requestWorld",()=>{const id=s.data.serverId;if(id&&rooms.has(id))emitWorld(id);});s.on("leaveGame",()=>leaveRoom(s));
  s.on("move",d=>{const id=s.data.serverId;if(!id||!d)return;const p=rooms.get(id).players.get(s.id);if(!p)return;const t=now(),dt=Math.min((t-p.lastMove)/1000,.25),x=Math.max(-24,Math.min(24,Number(d.x)||0)),z=Math.max(-24,Math.min(24,Number(d.z)||0));if(Math.hypot(x-p.x,z-p.z)>9*dt+.8)return;p.x=x;p.z=z;p.rot=Number(d.rot)||0;p.lastMove=t;s.to("server-"+id).emit("playerMoved",{id:p.id,x:p.x,z:p.z,rot:p.rot});});
  s.on("attack",async()=>{try{const id=s.data.serverId;if(!id)return;const r=rooms.get(id),p=r.players.get(s.id);if(!p||now()-p.lastAttack<650)return;p.lastAttack=now();const e=r.enemies.filter(x=>x.alive).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(!e||Math.hypot(e.x-p.x,e.z-p.z)>7.5)return s.emit("notice","Hãy tiến gần quái hơn để đánh!");e.hp=Math.max(0,e.hp-5);if(e.hp===0&&p.quest.active&&!p.quest.done){p.quest.count=Math.min(QUEST_TARGET,p.quest.count+1);if(p.quest.count>=QUEST_TARGET){p.quest.active=false;p.quest.done=true;const reward=await addXp(p,QUEST_REWARD_XP);s.emit("progress",{...reward,message:"Quest hoàn thành! +150 EXP thưởng."});}if(p.userId)await pool.query("UPDATE users SET quest=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(p.quest),p.userId]);s.emit("questProgress",{...p.quest,target:QUEST_TARGET,message:p.quest.done?"🎉 Quest hoàn thành! Nhận +150 EXP.":"Tiến độ quest: "+p.quest.count+"/5 quái"});}if(e.hp===0){e.alive=false;e.respawnAt=now()+5000;const progress=await addXp(p,45);s.emit("progress",{...progress,message:"+45 EXP! Hạ quái thành công."});}io.to("server-"+id).emit("enemyHit",{id:e.id,hp:e.hp,maxHp:e.maxHp,alive:e.alive});}catch(e){console.error("Save progress",e);s.emit("notice","Không lưu được tiến trình. Vui lòng thử lại.");}});
