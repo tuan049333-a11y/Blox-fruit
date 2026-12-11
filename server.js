@@ -17,6 +17,11 @@ const pool=new Pool({connectionString:DATABASE_URL,ssl:DATABASE_URL.includes("lo
 async function initDatabase(){
  await pool.query("CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL, faction TEXT, level INTEGER NOT NULL DEFAULT 1, xp INTEGER NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users(LOWER(username))");
+ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS beli BIGINT NOT NULL DEFAULT 0");
+ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS fruit TEXT");
+ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS inventory JSONB NOT NULL DEFAULT '[]'::jsonb");
+ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS quest JSONB NOT NULL DEFAULT '{}'::jsonb");
+ await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
  await pool.query("CREATE TABLE IF NOT EXISTS user_sessions (sid VARCHAR NOT NULL PRIMARY KEY, sess JSON NOT NULL, expire TIMESTAMP(6) NOT NULL)");
  await pool.query("CREATE INDEX IF NOT EXISTS user_sessions_expire_idx ON user_sessions(expire)");
 }
@@ -26,7 +31,7 @@ const sessionStore=new PgSession({pool,tableName:"user_sessions",createTableIfMi
 const sessionMiddleware=session({name:"blox.sid",secret:SESSION_SECRET,store:sessionStore,resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:7*86400000}});
 app.use(sessionMiddleware);io.engine.use(sessionMiddleware);app.use(express.static(__dirname));
 const authLimiter=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:true,legacyHeaders:false});
-const publicUser=u=>({id:u.id,username:u.username,faction:u.faction,level:u.level,xp:u.xp});
+const publicUser=u=>({id:u.id,username:u.username,faction:u.faction,level:u.level,xp:u.xp,beli:Number(u.beli||0),fruit:u.fruit||null,inventory:u.inventory||[],quest:u.quest||{}});
 const saveSession=req=>new Promise((ok,no)=>req.session.save(e=>e?no(e):ok()));
 const regenerateSession=req=>new Promise((ok,no)=>req.session.regenerate(e=>e?no(e):ok()));
 const destroySession=req=>new Promise((ok,no)=>req.session.destroy(e=>e?no(e):ok()));
@@ -36,18 +41,31 @@ app.post("/api/register",authLimiter,async(req,res)=>{
  const username=String(req.body?.username||"").trim(),password=String(req.body?.password||"");
  if(!/^[a-zA-Z0-9_]{3,18}$/.test(username))return res.status(400).json({error:"Tên tài khoản phải dài 3–18 ký tự, chỉ gồm chữ, số và _."});
  if(password.length<8||password.length>72)return res.status(400).json({error:"Mật khẩu phải dài từ 8 đến 72 ký tự."});
- try{const hash=await bcrypt.hash(password,12);const q=await pool.query("INSERT INTO users(username,password_hash) VALUES($1,$2) RETURNING id,username,faction,level,xp",[username,hash]);req.session.userId=q.rows[0].id;await saveSession(req);res.json({user:publicUser(q.rows[0])});}
+ try{const hash=await bcrypt.hash(password,12);const q=await pool.query("INSERT INTO users(username,password_hash) VALUES($1,$2) RETURNING id,username,faction,level,xp,beli,fruit,inventory,quest",[username,hash]);req.session.userId=q.rows[0].id;await saveSession(req);res.json({user:publicUser(q.rows[0])});}
  catch(e){if(e.code==="23505")return res.status(409).json({error:"Tên tài khoản đã được sử dụng."});console.error(e);res.status(500).json({error:"Không thể tạo tài khoản."});}
 });
 app.post("/api/login",authLimiter,async(req,res)=>{
  const username=String(req.body?.username||"").trim(),password=String(req.body?.password||"");
- try{const q=await pool.query("SELECT id,username,password_hash,faction,level,xp FROM users WHERE LOWER(username)=LOWER($1)",[username]);const u=q.rows[0];
+ try{const q=await pool.query("SELECT id,username,password_hash,faction,level,xp,beli,fruit,inventory,quest FROM users WHERE LOWER(username)=LOWER($1)",[username]);const u=q.rows[0];
  if(!u||!(await bcrypt.compare(password,u.password_hash)))return res.status(401).json({error:"Tên tài khoản hoặc mật khẩu không đúng."});
  await regenerateSession(req);req.session.userId=u.id;await saveSession(req);res.json({user:publicUser(u)});
  }catch(e){console.error(e);res.status(500).json({error:"Không thể đăng nhập lúc này."});}
 });
 app.post("/api/logout",requireLogin,async(req,res)=>{try{await destroySession(req);res.clearCookie("blox.sid",{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production"});res.json({ok:true});}catch(e){console.error(e);res.status(500).json({error:"Đăng xuất không thành công."});}});
-app.get("/api/me",requireLogin,async(req,res)=>{try{const q=await pool.query("SELECT id,username,faction,level,xp FROM users WHERE id=$1",[req.session.userId]);if(!q.rows[0])return res.status(401).json({error:"Tài khoản không tồn tại."});res.json({user:publicUser(q.rows[0])});}catch(e){console.error(e);res.status(500).json({error:"Không đọc được tài khoản."});}});
+app.get("/api/me",requireLogin,async(req,res)=>{try{const q=await pool.query("SELECT id,username,faction,level,xp,beli,fruit,inventory,quest FROM users WHERE id=$1",[req.session.userId]);if(!q.rows[0])return res.status(401).json({error:"Tài khoản không tồn tại."});res.json({user:publicUser(q.rows[0])});}catch(e){console.error(e);res.status(500).json({error:"Không đọc được tài khoản."});}});
+app.put("/api/progress",requireLogin,async(req,res)=>{
+ try{
+  const beli=Number(req.body?.beli);
+  const fruit=req.body?.fruit==null?null:String(req.body.fruit).slice(0,40);
+  const inventory=Array.isArray(req.body?.inventory)?req.body.inventory.slice(0,100):null;
+  const quest=req.body?.quest&&typeof req.body.quest==="object"&&!Array.isArray(req.body.quest)?req.body.quest:null;
+  if(!Number.isSafeInteger(beli)||beli<0||beli>9000000000000)return res.status(400).json({error:"Số Beli không hợp lệ."});
+  if(inventory===null||inventory.some(x=>typeof x!=="string"||x.length>60))return res.status(400).json({error:"Kho đồ không hợp lệ."});
+  const q=await pool.query("UPDATE users SET beli=$1,fruit=$2,inventory=$3::jsonb,quest=$4::jsonb,updated_at=NOW() WHERE id=$5 RETURNING id,username,faction,level,xp,beli,fruit,inventory,quest",[beli,fruit,JSON.stringify(inventory),JSON.stringify(quest||{}),req.session.userId]);
+  if(!q.rows[0])return res.status(404).json({error:"Không tìm thấy tài khoản."});
+  res.json({user:publicUser(q.rows[0])});
+ }catch(e){console.error("Save player data",e);res.status(500).json({error:"Không lưu được dữ liệu nhân vật."});}
+});
 
 const MAX_SERVERS=30,MAX_PLAYERS=12,QUEST_NPC={x:-8,z:-5},QUEST_TARGET=5,QUEST_REWARD_XP=150;
 const rooms=new Map(),now=()=>Date.now();
@@ -59,13 +77,13 @@ function emitWorld(id){const r=rooms.get(id);io.to("server-"+id).emit("worldStat
 const needXp=l=>100+l*35;
 async function saveProgress(p){if(p.userId)await pool.query("UPDATE users SET level=$1,xp=$2 WHERE id=$3",[p.level,p.xp,p.userId]);}
 async function addXp(p,n){p.xp+=n;while(p.xp>=needXp(p.level)){p.xp-=needXp(p.level);p.level++;}await saveProgress(p);return{level:p.level,xp:p.xp,xpNeeded:needXp(p.level)};}
-io.use(async(socket,next)=>{try{const id=socket.request.session?.userId;if(id){const q=await pool.query("SELECT id,username,faction,level,xp FROM users WHERE id=$1",[id]);if(!q.rows[0])return next(new Error("NOT_AUTHENTICATED"));socket.data.user=q.rows[0];socket.data.isGuest=false;return next();}
+io.use(async(socket,next)=>{try{const id=socket.request.session?.userId;if(id){const q=await pool.query("SELECT id,username,faction,level,xp,beli,fruit,inventory,quest FROM users WHERE id=$1",[id]);if(!q.rows[0])return next(new Error("NOT_AUTHENTICATED"));socket.data.user=q.rows[0];socket.data.isGuest=false;return next();}
  if(socket.handshake.auth?.guest===true){const raw=String(socket.handshake.auth?.guestName||"Guest"),name=raw.replace(/[^a-zA-Z0-9_]/g,"").slice(0,18)||"Guest";socket.data.user={id:"guest-"+socket.id,username:name,faction:null,level:1,xp:0};socket.data.isGuest=true;return next();}next(new Error("NOT_AUTHENTICATED"));
  }catch(e){console.error(e);next(new Error("AUTH_FAILED"));}});
 function leaveRoom(s){const id=s.data.serverId;if(!id)return;const r=rooms.get(id);if(r)r.players.delete(s.id);s.leave("server-"+id);s.data.serverId=null;emitWorld(id);}
 io.on("connection",s=>{
  s.emit("serverCounts",counts());
- s.on("joinGame",async(payload={},ack=()=>{})=>{try{const id=Number(payload.serverId),f=payload.faction;if(!Number.isInteger(id)||id<1||id>MAX_SERVERS)return ack({error:"Server không hợp lệ."});const u=s.data.user;if(!u)return ack({error:"Phiên chơi không hợp lệ."});if(!["pirate","marine"].includes(f))return ack({error:"Hãy chọn Hải tặc hoặc Hải quân."});if(!s.data.isGuest&&u.faction&&f!==u.faction)return ack({error:"Phe đã chọn không thể đổi."});const r=rooms.get(id);if(!r.players.has(s.id)&&r.players.size>=MAX_PLAYERS)return ack({error:"Server đã đủ 12 người."});if(s.data.serverId&&s.data.serverId!==id)leaveRoom(s);const chosen=s.data.isGuest?f:(u.faction||f);if(!s.data.isGuest&&!u.faction){await pool.query("UPDATE users SET faction=$1 WHERE id=$2",[chosen,u.id]);u.faction=chosen;}const p={id:s.id,userId:s.data.isGuest?null:u.id,isGuest:!!s.data.isGuest,name:u.username,faction:chosen,x:0,z:0,rot:0,level:u.level||1,xp:u.xp||0,hp:100,lastMove:now(),lastAttack:0,quest:{active:false,count:0,done:false}};r.players.set(s.id,p);s.data.serverId=id;s.join("server-"+id);ack({ok:true,player:{...p,xpNeeded:needXp(p.level)},serverId:id});emitWorld(id);}catch(e){console.error("joinGame",e);ack({error:"Lỗi máy chủ khi vào chiến trường."});}});
+ s.on("joinGame",async(payload={},ack=()=>{})=>{try{const id=Number(payload.serverId),f=payload.faction;if(!Number.isInteger(id)||id<1||id>MAX_SERVERS)return ack({error:"Server không hợp lệ."});const u=s.data.user;if(!u)return ack({error:"Phiên chơi không hợp lệ."});if(!["pirate","marine"].includes(f))return ack({error:"Hãy chọn Hải tặc hoặc Hải quân."});if(!s.data.isGuest&&u.faction&&f!==u.faction)return ack({error:"Phe đã chọn không thể đổi."});const r=rooms.get(id);if(!r.players.has(s.id)&&r.players.size>=MAX_PLAYERS)return ack({error:"Server đã đủ 12 người."});if(s.data.serverId&&s.data.serverId!==id)leaveRoom(s);const chosen=s.data.isGuest?f:(u.faction||f);if(!s.data.isGuest&&!u.faction){await pool.query("UPDATE users SET faction=$1 WHERE id=$2",[chosen,u.id]);u.faction=chosen;}const p={id:s.id,userId:s.data.isGuest?null:u.id,isGuest:!!s.data.isGuest,name:u.username,faction:chosen,x:0,z:0,rot:0,level:u.level||1,xp:u.xp||0,beli:Number(u.beli||0),fruit:u.fruit||null,inventory:u.inventory||[],hp:100,lastMove:now(),lastAttack:0,quest:{active:!!u.quest?.active,count:Number(u.quest?.count)||0,done:!!u.quest?.done}};r.players.set(s.id,p);s.data.serverId=id;s.join("server-"+id);ack({ok:true,player:{...p,xpNeeded:needXp(p.level)},serverId:id});emitWorld(id);}catch(e){console.error("joinGame",e);ack({error:"Lỗi máy chủ khi vào chiến trường."});}});
  s.on("questStart",()=>{const id=s.data.serverId;if(!id)return;const p=rooms.get(id).players.get(s.id);if(!p)return;if(p.quest.done)return s.emit("notice","Bạn đã hoàn thành nhiệm vụ này rồi!");if(p.quest.active)return s.emit("notice","Bạn đang thực hiện nhiệm vụ.");if(Math.hypot(p.x-QUEST_NPC.x,p.z-QUEST_NPC.z)>5)return s.emit("notice","Hãy đến gần NPC giao nhiệm vụ để nhận quest!");p.quest={active:true,count:0,done:false};s.emit("questState",{...p.quest,target:QUEST_TARGET,message:"Nhiệm vụ nhận được: hạ 5 quái!"});});
  s.on("requestWorld",()=>{const id=s.data.serverId;if(id&&rooms.has(id))emitWorld(id);});s.on("leaveGame",()=>leaveRoom(s));
  s.on("move",d=>{const id=s.data.serverId;if(!id||!d)return;const p=rooms.get(id).players.get(s.id);if(!p)return;const t=now(),dt=Math.min((t-p.lastMove)/1000,.25),x=Math.max(-24,Math.min(24,Number(d.x)||0)),z=Math.max(-24,Math.min(24,Number(d.z)||0));if(Math.hypot(x-p.x,z-p.z)>9*dt+.8)return;p.x=x;p.z=z;p.rot=Number(d.rot)||0;p.lastMove=t;s.to("server-"+id).emit("playerMoved",{id:p.id,x:p.x,z:p.z,rot:p.rot});});
