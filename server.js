@@ -60,7 +60,7 @@ app.get("/api/users/search",requireLogin,async(req,res)=>{
  try{
   const term=String(req.query.q||"").trim();
   if(term.length<2)return res.json({users:[]});
-  const q=await pool.query("SELECT id,username,level FROM users WHERE id<>$1 AND username ILIKE $2 ORDER BY username LIMIT 10",[req.session.userId,"%"+term.replace(/[\\%_]/g,"\\\\app.put("/api/progress",requireLogin,async(req,res)=>{")+"%"]);
+  const q=await pool.query("SELECT id,username,level FROM users WHERE id<>$1 AND username ILIKE $2 ORDER BY username LIMIT 10",[req.session.userId,"%"+term+"%"]);
   res.json({users:q.rows});
  }catch(e){console.error("Friend search",e);res.status(500).json({error:"Không tìm được người chơi."});}
 });
