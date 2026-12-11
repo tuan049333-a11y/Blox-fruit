@@ -172,6 +172,15 @@ button:disabled{opacity:.55;cursor:wait}input{padding:12px;border:1px solid #345
 </div>
 <h2>Chọn phe</h2><div class="row"><button id="pirate">🏴‍☠️ Hải tặc</button><button id="marine">⚓ Hải quân</button></div>
 <p id="factionInfo" class="muted">Bạn sẽ chọn phe khi vào game lần đầu. Phe đã chọn sẽ được lưu.</p>
+<div id="friendsPanel" style="margin-top:18px;padding:14px;background:#0b2235;border:1px solid #31536a;border-radius:14px">
+ <h2 style="margin-top:0">👥 Bạn bè</h2>
+ <div class="row" style="gap:8px;align-items:center"><input id="friendSearch" placeholder="Nhập tên người chơi..." maxlength="18" style="flex:1;min-width:150px;margin:0"><button id="friendSearchBtn" type="button">Tìm</button></div>
+ <div id="friendSearchResults" style="font-size:13px;margin-top:8px"></div>
+ <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px">
+  <div style="flex:1;min-width:220px"><b>📨 Lời mời kết bạn</b><div id="friendRequests" class="muted" style="font-size:13px;margin-top:7px">Đang tải...</div></div>
+  <div style="flex:1;min-width:220px"><b>🟢 Danh sách bạn bè</b><div id="friendList" class="muted" style="font-size:13px;margin-top:7px">Đang tải...</div></div>
+ </div><p id="friendMessage" style="font-size:12px;min-height:18px;margin-bottom:0"></p>
+</div>
 <h2>Chọn server (tối đa 12 người/server)</h2><div id="servers" class="servers"></div>
 <button id="play" style="width:100%;font-size:17px">VÀO GAME</button><p id="lobbyError" style="color:#ffaaaa;min-height:22px"></p>
 </div></div>
@@ -210,9 +219,9 @@ let cameraPointers=new Map(),lastPinchDistance=0;
 let jumpVelocity=0,jumpGround=.9,joystickX=0,joystickY=0,joystickPointer=null;
 let health=100,maxHealth=100,energy=100,maxEnergy=100,lastEnergyTick=0;
 let questActive=false,questCount=0,questDone=false,questNpc=null,questNpcNear=false;
-async function api(url,body){
+async function api(url,body,method){
  const response=await fetch(url,{
-  method:body?"POST":"GET",
+  method:method||(body?"POST":"GET"),
   credentials:"same-origin",
   headers:body?{"Content-Type":"application/json"}:{},
   body:body?JSON.stringify(body):undefined
@@ -264,8 +273,53 @@ function showLobby(){
  $("factionInfo").textContent=me.isGuest?"Chế độ khách: chọn phe để chơi. Level/EXP không lưu sau khi thoát.":(me.faction?(me.faction==="pirate"?"Bạn thuộc phe Hải tặc.":"Bạn thuộc phe Hải quân."):"Hãy chọn phe. Lựa chọn được lưu và không thể đổi.");
  $("logout").textContent=me.isGuest?"Thoát khách":"Đăng xuất";
  $("pirate").style.opacity=(!chosenFaction||chosenFaction==="pirate")?"1":".35";
+
  $("marine").style.opacity=(!chosenFaction||chosenFaction==="marine")?"1":".35";
+ if(!me.isGuest)loadFriends();else $("friendsPanel").style.display="none";
 }
+async function loadFriends(){
+ if(!me||me.isGuest)return;
+ $("friendsPanel").style.display="block";
+ try{
+  const data=await api("/api/friends");
+  const incoming=data.friends.filter(x=>x.direction==="received"),outgoing=data.friends.filter(x=>x.direction==="sent"),accepted=data.friends.filter(x=>x.direction==="friend");
+  const req=$("friendRequests");req.innerHTML="";
+  if(!incoming.length&&!outgoing.length)req.textContent="Chưa có lời mời nào.";
+  incoming.forEach(friend=>{
+   const row=document.createElement("div");row.style.cssText="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0";
+   const label=document.createElement("span");label.textContent=friend.username+" • Lv."+friend.level;label.style.flex="1";
+   const yes=document.createElement("button");yes.textContent="Chấp nhận";yes.style.cssText="padding:6px 9px;background:#198754";yes.onclick=()=>respondFriend(friend.id,"accept");
+   const no=document.createElement("button");no.textContent="Từ chối";no.style.cssText="padding:6px 9px;background:#9e3546";no.onclick=()=>respondFriend(friend.id,"decline");
+   row.append(label,yes,no);req.appendChild(row);
+  });
+  outgoing.forEach(friend=>{const row=document.createElement("div");row.textContent="Đã gửi: "+friend.username+" • đang chờ";row.style.margin="6px 0";req.appendChild(row)});
+  const list=$("friendList");list.innerHTML="";
+  if(!accepted.length)list.textContent="Bạn chưa có bạn bè. Hãy tìm người chơi để kết bạn.";
+  accepted.forEach(friend=>{const row=document.createElement("div");row.style.cssText="margin:6px 0;padding:7px 9px;background:#102d43;border-radius:8px";row.textContent="🟢 "+friend.username+" • Lv."+friend.level;list.appendChild(row)});
+ }catch(e){$("friendRequests").textContent=e.message}
+}
+async function searchFriends(){
+ const q=$("friendSearch").value.trim();$("friendSearchResults").innerHTML="";
+ if(q.length<2){$("friendMessage").textContent="Nhập ít nhất 2 ký tự.";return}
+ try{
+  const data=await api("/api/users/search?q="+encodeURIComponent(q));
+  if(!data.users.length){$("friendSearchResults").textContent="Không tìm thấy người chơi.";return}
+  data.users.forEach(user=>{
+   const row=document.createElement("div");row.style.cssText="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:7px;padding:7px;background:#102d43;border-radius:8px";
+   const label=document.createElement("span");label.textContent=user.username+" • Lv."+user.level;
+   const btn=document.createElement("button");btn.textContent="＋ Kết bạn";btn.style.padding="6px 10px";
+   btn.onclick=async()=>{try{const r=await api("/api/friends/request",{username:user.username});$("friendMessage").textContent=r.message;await loadFriends()}catch(e){$("friendMessage").textContent=e.message}};
+   row.append(label,btn);$("friendSearchResults").appendChild(row);
+  });
+ }catch(e){$("friendMessage").textContent=e.message}
+}
+async function respondFriend(userId,action){
+ try{const r=await api("/api/friends/respond",{userId,action});$("friendMessage").textContent=r.message;await loadFriends()}
+ catch(e){$("friendMessage").textContent=e.message}
+}
+$("friendSearchBtn").onclick=searchFriends;
+$("friendSearch").addEventListener("keydown",e=>{if(e.key==="Enter")searchFriends()});
+
 $("pirate").onclick=()=>{if(!me.faction){chosenFaction="pirate";$("factionInfo").textContent="Đã chọn Hải tặc."}};
 $("marine").onclick=()=>{if(!me.faction){chosenFaction="marine";$("factionInfo").textContent="Đã chọn Hải quân."}};
 $("logout").onclick=async()=>{
@@ -326,7 +380,9 @@ async function enterGame(){
   $("playerName").textContent=me.username;
   $("factionLabel").textContent=me.faction==="pirate"?"Hải tặc":"Hải quân";
   $("serverLabel").textContent="Server "+selectedServer;
-  updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});\n  $("beliValue").textContent=Number(me.beli||0).toLocaleString("vi-VN");\n  questActive=!!me.quest.active;questCount=Number(me.quest.count)||0;questDone=!!me.quest.done;renderQuest();
+  updateProgress({level:ack.player.level,xp:ack.player.xp,xpNeeded:ack.player.xpNeeded});
+  $("beliValue").textContent=Number(me.beli||0).toLocaleString("vi-VN");
+  questActive=!!me.quest.active;questCount=Number(me.quest.count)||0;questDone=!!me.quest.done;renderQuest();
   if(!renderer)init3D();
   // Spawn visible R6 patrols immediately; server NPC snapshots take over when received.
   ensureEnemyVisuals();
