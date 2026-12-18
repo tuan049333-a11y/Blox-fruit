@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tblox.pages.dev/sitemap.xml
+Sitemap: https://tblockgame.pages.dev/sitemap.xml
