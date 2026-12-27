@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Mega Obby • TBLOCK</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#081326;color:white;font-family:system-ui,Arial;touch-action:none}canvas{display:block}
+#scene{position:fixed;inset:0}#shade{position:fixed;inset:0;background:linear-gradient(90deg,#06101bdc,#07142660 60%,#07142630);pointer-events:none}
+#top{position:fixed;top:env(safe-area-inset-top,10px);left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:3}
+.pill{background:#071827d9;border:1px solid #ffffff35;border-radius:14px;padding:10px 14px;backdrop-filter:blur(8px);font-weight:800}
+#brand{font-size:15px;letter-spacing:1px;color:#a6f4ff}#progress{min-width:125px;text-align:center}
+#menu{position:fixed;z-index:4;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(90deg,#071321b8,#07132130)}
+.card{width:min(440px,94vw);padding:28px;border-radius:24px;background:#091a2be8;border:1px solid #9bdcff55;box-shadow:0 25px 90px #0009;backdrop-filter:blur(14px)}
+.eyebrow{color:#72e9f2;font-size:11px;font-weight:1000;letter-spacing:3px}.card h1{font-size:clamp(38px,8vw,62px);line-height:.95;margin:12px 0;color:#fff;letter-spacing:-2px}.card p{color:#b7c8d8;line-height:1.55}
+button{border:0;border-radius:13px;padding:14px 18px;font-weight:950;font-size:15px;cursor:pointer}
+#play{width:100%;background:linear-gradient(100deg,#37e5d0,#69b9ff);color:#06202b;box-shadow:0 8px 25px #22bfc855}
+#back{background:#ffffff18;color:white;border:1px solid #ffffff30;padding:10px 14px}
+#hint{font-size:12px;color:#8fa8bd;margin-top:14px}
+#hud{position:fixed;top:68px;left:14px;z-index:2;display:none;gap:8px;flex-wrap:wrap}.stat{background:#071827d9;border:1px solid #ffffff35;border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px}
+#controls{position:fixed;inset:auto 14px max(18px,env(safe-area-inset-bottom));display:none;justify-content:space-between;align-items:end;z-index:3;pointer-events:none}
+#pad{width:130px;height:130px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55;position:relative;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:52px;height:52px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#bdefff;border:3px solid white}
+#jump{width:82px;height:82px;border-radius:50%;background:#42d7ff;color:#052333;border:3px solid white;pointer-events:auto}
+#toast{position:fixed;left:50%;top:25%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#071827e8;z-index:5;display:none;font-weight:800}
+@media(max-width:700px){#controls{display:flex}#hint{max-width:300px}}
+</style></head><body>
+<div id="scene"></div><div id="shade"></div>
+<div id="top"><div class="pill" id="brand">TBLOCK <span style="color:#fff">/ MEGA OBBY</span></div><div class="pill" id="progress">STAGE 1 / 100</div><button id="back" onclick="location.href='index.html'">← TBLOCK</button></div>
+<div id="hud"><div class="stat" id="stage">🏁 Stage 1</div><div class="stat" id="checkpoint">📍 Checkpoint 1</div><div class="stat">R6 AVATAR</div></div>
+<div id="menu"><div class="card"><div class="eyebrow">TBLOCK ORIGINAL MODE</div><h1>MEGA<br><span style="color:#63e5e2">OBBY</span></h1><p>Vượt qua 100 màn parkour 3D. Né chướng ngại vật, chạm checkpoint và chinh phục đích đến cùng nhân vật R6.</p><button id="play">▶ &nbsp; PLAY NOW</button><div id="hint">WASD / phím mũi tên để di chuyển • SPACE để nhảy<br>iPad: cần điều khiển bên trái và nút JUMP bên phải.</div></div></div>
+<div id="controls"><div id="pad"><div id="knob"></div></div><button id="jump">JUMP</button></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{const $=id=>document.getElementById(id);let scene,camera,renderer,player,parts=[],hazards=[],keys={},running=false,stage=1,checkpoint=1,velY=0,onGround=true,joy={x:0,y:0},last=performance.now(),toastTimer;
+const mats={white:new THREE.MeshStandardMaterial({color:0xf2f7ff}),skin:new THREE.MeshStandardMaterial({color:0xf2c9a5}),shirt:new THREE.MeshStandardMaterial({color:0x16b9c8}),pants:new THREE.MeshStandardMaterial({color:0x273d66}),gold:new THREE.MeshStandardMaterial({color:0xffc64b}),red:new THREE.MeshStandardMaterial({color:0xff4165,emissive:0x681020}),green:new THREE.MeshStandardMaterial({color:0x37dc91,emissive:0x073c26})};
+function box(w,h,d,mat,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m}
+function makeR6(){let g=new THREE.Group();function limb(w,h,d,mat,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m}
+limb(.9,1.05,.48,mats.shirt,0,.72,0);limb(.78,.78,.78,mats.skin,0,1.68,0);
+limb(.07,.09,.025,mats.pants,-.17,1.76,.402);limb(.07,.09,.025,mats.pants,.17,1.76,.402);limb(.2,.04,.025,mats.pants,0,1.53,.402);
+let la=new THREE.Group(),ra=new THREE.Group(),ll=new THREE.Group(),rl=new THREE.Group();la.position.set(-.62,1.15,0);ra.position.set(.62,1.15,0);ll.position.set(-.23,.32,0);rl.position.set(.23,.32,0);g.add(la,ra,ll,rl);
+let a=limb(.34,.95,.42,mats.skin,0,-.46,0),b=limb(.34,.95,.42,mats.skin,0,-.46,0);la.add(a);ra.add(b);
+let c=limb(.38,.82,.44,mats.pants,0,-.4,0),d=limb(.38,.82,.44,mats.pants,0,-.4,0);ll.add(c);rl.add(d);
+g.userData={la,ra,ll,rl,phase:0};return g}
+function platform(x,y,z,w=3,d=3,mat=mats.white){return box(w,.35,d,mat,x,y,z)}
+function buildCourse(){parts.forEach(o=>scene.remove(o));hazards.forEach(o=>scene.remove(o));parts=[];hazards=[];
+platform(0,0,0,9,9,new THREE.MeshStandardMaterial({color:0x287b9c}));
+for(let i=0;i<100;i++){let x=(i%2?1:-1)*(4+Math.floor(i/2)%3*.35),z=-6-i*4,y=Math.min(16,Math.floor(i/10)*.7);let p=platform(x,y,z,2.8,2.8,[mats.white,mats.gold,mats.green][i%3]);p.userData={stage:i+1};parts.push(p);
+if(i%5===2){let h=box(3,.35,.35,mats.red,x,y+.7,z);h.userData={hazard:true,baseX:x,baseZ:z,phase:i};hazards.push(h)}
+if(i%10===9){let cp=platform(0,y,z-2,5,4,mats.green);cp.userData={checkpoint:i+1};parts.push(cp)}
+}
+let goal=platform(0,16,-410,9,9,mats.gold);goal.userData={goal:true};parts.push(goal);
+let floor=box(200,.5,500,new THREE.MeshStandardMaterial({color:0x12283b}),0,-8,-205);parts.push(floor);
+}
+function init(){scene=new THREE.Scene();scene.background=new THREE.Color(0x84cbe5);scene.fog=new THREE.Fog(0x84cbe5,45,150);camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,700);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);$('scene').appendChild(renderer.domElement);scene.add(new THREE.HemisphereLight(0xffffff,0x3a5870,2));let sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-12,25,8);scene.add(sun);
+buildCourse();player=makeR6();scene.add(player);player.position.set(0,.2,0);
+for(let i=0;i<45;i++){let cloud=new THREE.Mesh(new THREE.SphereGeometry(1.8+(i%3),10,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}));cloud.position.set(Math.sin(i*12)*38,10+(i%6)*3,-i*10);scene.add(cloud)}
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});animate()}
+function say(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',1500)}
+function updateStage(){let n=Math.max(1,Math.min(100,Math.floor(Math.max(0,-player.position.z)/4)+1));if(n>stage){stage=n;$('stage').textContent='🏁 Stage '+stage;$('progress').textContent='STAGE '+stage+' / 100';if(stage%10===0){checkpoint=stage;$('checkpoint').textContent='📍 Checkpoint '+checkpoint;say('Checkpoint '+checkpoint+' đã lưu!')}}}
+function respawn(){let z=-(checkpoint-1)*4;player.position.set(0,.3,z);velY=0;say('Quay lại checkpoint '+checkpoint)}
+function animate(now){requestAnimationFrame(animate);if(!renderer)return;let dt=Math.min(.04,(now-last)/1000);last=now;hazards.forEach((h,i)=>{h.position.x=h.userData.baseX+Math.sin(now*.0015+h.userData.phase)*1.6});
+if(running){let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y;let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;let l=Math.hypot(f,r);if(l>1){f/=l;r/=l}player.position.z-=f*10*dt;player.position.x+=r*10*dt;player.position.x=Math.max(-7,Math.min(7,player.position.x));if((keys[' ']||keys.space)&&onGround){velY=8;onGround=false}velY-=20*dt;player.position.y+=velY*dt;if(player.position.y<-.8){respawn()}
+let grounded=false;for(const p of parts){if(p.userData.stage||p.userData.checkpoint||p.userData.goal){let dx=Math.abs(player.position.x-p.position.x),dz=Math.abs(player.position.z-p.position.z);if(dx<p.geometry.parameters.width/2+.35&&dz<p.geometry.parameters.depth/2+.35&&player.position.y<=p.position.y+.9&&player.position.y>=p.position.y-.3){player.position.y=p.position.y+.35;velY=0;grounded=true;if(p.userData.checkpoint&&checkpoint<p.userData.checkpoint){checkpoint=p.userData.checkpoint;$('checkpoint').textContent='📍 Checkpoint '+checkpoint;say('Checkpoint đã lưu!')}if(p.userData.goal){say('🎉 Hoàn thành Mega Obby!');running=false;$('menu').style.display='grid';$('play').textContent='↻ CHƠI LẠI'}}}}
+onGround=grounded;
+for(const h of hazards){if(Math.abs(player.position.x-h.position.x)<1.7&&Math.abs(player.position.z-h.position.z)<.65&&Math.abs(player.position.y-h.position.y)<1.4)respawn()}
+updateStage();let ud=player.userData;ud.phase+=l>.08?dt*10:0;let sw=Math.sin(ud.phase)*.6;ud.la.rotation.x=sw;ud.ra.rotation.x=-sw;ud.ll.rotation.x=-sw;ud.rl.rotation.x=sw;player.rotation.y=Math.atan2(r,f||.001)}
+let target=new THREE.Vector3(player.position.x,player.position.y+1,player.position.z);let cp=new THREE.Vector3(player.position.x+7,player.position.y+7,player.position.z+11);camera.position.lerp(cp,.08);camera.lookAt(target);renderer.render(scene,camera)}
+$('play').onclick=()=>{$('menu').style.display='none';$('hud').style.display='flex';running=true;stage=1;checkpoint=1;player.position.set(0,.3,0);$('stage').textContent='🏁 Stage 1';$('checkpoint').textContent='📍 Checkpoint 1';$('progress').textContent='STAGE 1 / 100';$('play').textContent='▶ PLAY NOW'};
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+$('jump').addEventListener('pointerdown',e=>{e.preventDefault();keys[' ']=true});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('jump').addEventListener(ev,()=>keys[' ']=false));
+let pad=$('pad'),knob=$('knob'),pid=null;function move(e){let r=pad.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),m=r.width*.32,d=Math.hypot(x,y);if(d>m){x=x/d*m;y=y/d*m}joy.x=x/m;joy.y=y/m;knob.style.left='calc(50% + '+x+'px)';knob.style.top='calc(50% + '+y+'px)}
+pad.addEventListener('pointerdown',e=>{pid=e.pointerId;pad.setPointerCapture(pid);move(e)});pad.addEventListener('pointermove',e=>{if(pid===e.pointerId)move(e)});function reset(){pid=null;joy={x:0,y:0};knob.style.left='50%';knob.style.top='50%'};['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pad.addEventListener(ev,reset));
+init();})();
+</script></body></html>
