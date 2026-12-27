@@ -30,7 +30,30 @@ button{border:0;border-radius:13px;padding:14px 18px;font-weight:950;font-size:1
 (()=>{const $=id=>document.getElementById(id);let scene,camera,renderer,player,parts=[],hazards=[],keys={},running=false,stage=1,checkpoint=1,velY=0,onGround=true,joy={x:0,y:0},last=performance.now(),toastTimer,loading=false;
 function loadThree(){return new Promise((resolve,reject)=>{const urls=['https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/128/three.min.js','https://unpkg.com/three@0.128.0/build/three.min.js'];let i=0;function next(){if(i>=urls.length){reject(new Error('Không tải được thư viện 3D'));return}const tag=document.createElement('script');tag.src=urls[i++];tag.onload=()=>resolve();tag.onerror=next;document.head.appendChild(tag)}next()})}
 window.__megaStartGame=()=>{if(!player){$('play').textContent='ĐANG TẢI 3D...';$('hint').textContent='Đang tải màn chơi 3D. Menu vẫn hoạt động trong lúc tải.';startLoad();return false}$('menu').style.display='none';$('hud').style.display='flex';$('controls').style.display='flex';running=true;stage=1;checkpoint=1;player.position.set(0,.3,0);$('stage').textContent='🏁 Stage 1';$('checkpoint').textContent='📍 Checkpoint 1';$('progress').textContent='STAGE 1 / 100';$('play').textContent='▶ PLAY NOW';return true};
-function startLoad(){if(loading||player)return;loading=true;loadThree().then(()=>{const mats={white:new THREE.MeshStandardMaterial({color:0xf2f7ff}),skin:new THREE.MeshStandardMaterial({color:0xf2c9a5}),shirt:new THREE.MeshStandardMaterial({color:0x16b9c8}),pants:new THREE.MeshStandardMaterial({color:0x273d66}),gold:new THREE.MeshStandardMaterial({color:0xffc64b}),red:new THREE.MeshStandardMaterial({color:0xff4165,emissive:0x681020}),green:new THREE.MeshStandardMaterial({color:0x37dc91,emissive:0x073c26})};
+function startLite(){
+ if(player)return;
+ const canvas=document.createElement('canvas');canvas.style.width='100%';canvas.style.height='100%';canvas.style.display='block';$('scene').replaceChildren(canvas);
+ const ctx=canvas.getContext('2d');let w=0,h=0,dpr=1,px=60,py=0,vy=0,ground=true,world=0,cp=0,raf=0,lastLite=performance.now();
+ function resizeLite(){dpr=Math.min(devicePixelRatio||1,1.25);w=innerWidth;h=innerHeight;canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+ resizeLite();window.addEventListener('resize',resizeLite);
+ player={position:{set(){px=60;py=0;world=0;vy=0;}}};
+ $('menu').style.display='none';$('hud').style.display='flex';$('controls').style.display='flex';running=true;
+ const groundY=()=>h*.72;
+ function frame(t){if(!running)return;let dt=Math.min(.035,(t-lastLite)/1000);lastLite=t;
+ const move=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x;
+ world=Math.max(cp*200,world+move*260*dt);if((keys[' ']||keys.space)&&ground){vy=560;ground=false}vy-=1450*dt;py+=vy*dt;
+ const stageNow=Math.max(1,Math.min(100,Math.floor(world/200)+1));if(stageNow>stage){stage=stageNow;$('stage').textContent='🏁 Stage '+stage;$('progress').textContent='STAGE '+stage+' / 100';if(stage%10===0){cp=stage-1;checkpoint=stage;$('checkpoint').textContent='📍 Checkpoint '+checkpoint;say('Checkpoint '+checkpoint+' đã lưu!')}}
+ if(py< -240){world=cp*200;py=0;vy=0;say('Quay lại checkpoint '+checkpoint)}
+ const gy=groundY();ctx.clearRect(0,0,w,h);ctx.fillStyle='#84cbe5';ctx.fillRect(0,0,w,h);ctx.fillStyle='#d8f6ff';for(let i=0;i<7;i++){let cx=((i*190-world*.25)%(w+180)+w+180)%(w+180)-90;ctx.beginPath();ctx.arc(cx,gy-170-(i%3)*35,26,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle='#173a56';ctx.fillRect(0,gy+25,w,h-gy);ctx.fillStyle='#37dc91';
+ for(let i=Math.floor(world/200)-1;i<Math.floor(world/200)+Math.ceil(w/200)+2;i++){let x=i*200-world+100;let y=gy-(i%4)*24;ctx.fillStyle=i%10===9?'#37dc91':(i%3===0?'#ffc64b':'#f2f7ff');ctx.fillRect(x,y,150,24);if(i%5===2){ctx.fillStyle='#ff4165';ctx.fillRect(x+65,y-36,48,12)}}
+ const base=gy-((Math.floor(world/200)%4)*24);let playerY=base-42-py;ctx.fillStyle='#16b9c8';ctx.fillRect(92,playerY+18,28,26);ctx.fillStyle='#f2c9a5';ctx.fillRect(96,playerY,20,18);ctx.fillStyle='#273d66';ctx.fillRect(94,playerY+44,10,20);ctx.fillRect(108,playerY+44,10,20);
+ ctx.fillStyle='#071827';ctx.font='bold 14px system-ui';ctx.fillText('CHẾ ĐỘ NHẸ • STAGE '+stage,18,gy-22);
+ if(stage>=100){running=false;say('🎉 Hoàn thành Mega Obby!');$('menu').style.display='grid';$('play').textContent='↻ CHƠI LẠI';return}
+ raf=requestAnimationFrame(frame)}
+ raf=requestAnimationFrame(frame);
+}
+function startLoad(){if(loading||player)return;loading=true;const fallbackTimer=setTimeout(()=>{if(!player){$('hint').textContent='Đang chuyển sang chế độ nhẹ để vào game nhanh...';startLite()}},6500);loadThree().then(()=>{if(player)return;clearTimeout(fallbackTimer);const mats={white:new THREE.MeshStandardMaterial({color:0xf2f7ff}),skin:new THREE.MeshStandardMaterial({color:0xf2c9a5}),shirt:new THREE.MeshStandardMaterial({color:0x16b9c8}),pants:new THREE.MeshStandardMaterial({color:0x273d66}),gold:new THREE.MeshStandardMaterial({color:0xffc64b}),red:new THREE.MeshStandardMaterial({color:0xff4165,emissive:0x681020}),green:new THREE.MeshStandardMaterial({color:0x37dc91,emissive:0x073c26})};
 function box(w,h,d,mat,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m}
 function makeR6(){let g=new THREE.Group();function limb(w,h,d,mat,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m}
 limb(.9,1.05,.48,mats.shirt,0,.72,0);limb(.78,.78,.78,mats.skin,0,1.68,0);
@@ -72,5 +95,5 @@ try{init();if(window.__megaPlayRequested)window.__megaStartGame()}catch(err){
  $('menu').style.display='grid';
  $('hint').textContent='Không khởi tạo được cảnh 3D: '+(err&&err.message?err.message:'Lỗi khởi tạo')+'. Hãy tải lại trang.';
  console.error(err);
-}}).catch(err=>{loading=false;$('menu').style.display='grid';$('play').textContent='↻ THỬ LẠI';$('hint').textContent='Không tải được thư viện 3D. Kiểm tra mạng rồi bấm THỬ LẠI.';console.error(err)});}
+}}).catch(err=>{loading=false;if(player)return;clearTimeout(fallbackTimer);startLite();say('Đã mở chế độ nhẹ do mạng tải 3D chậm.');console.error(err)});}
 </script></body></html>
