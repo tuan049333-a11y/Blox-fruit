@@ -40,7 +40,7 @@ let c=limb(.38,.82,.44,mats.pants,0,-.4,0),d=limb(.38,.82,.44,mats.pants,0,-.4,0
 g.userData={la,ra,ll,rl,phase:0};return g}
 function platform(x,y,z,w=3,d=3,mat=mats.white){return box(w,.35,d,mat,x,y,z)}
 function buildCourse(){parts.forEach(o=>scene.remove(o));hazards.forEach(o=>scene.remove(o));parts=[];hazards=[];
-platform(0,0,0,9,9,new THREE.MeshStandardMaterial({color:0x287b9c}));
+parts.push(platform(0,0,0,9,9,new THREE.MeshStandardMaterial({color:0x287b9c})));
 for(let i=0;i<100;i++){let x=(i%2?1:-1)*(4+Math.floor(i/2)%3*.35),z=-6-i*4,y=Math.min(16,Math.floor(i/10)*.7);let p=platform(x,y,z,2.8,2.8,[mats.white,mats.gold,mats.green][i%3]);p.userData={stage:i+1};parts.push(p);
 if(i%5===2){let h=box(3,.35,.35,mats.red,x,y+.7,z);h.userData={hazard:true,baseX:x,baseZ:z,phase:i};hazards.push(h)}
 if(i%10===9){let cp=platform(0,y,z-2,5,4,mats.green);cp.userData={checkpoint:i+1};parts.push(cp)}
